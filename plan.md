@@ -1,288 +1,408 @@
-# Plan — Opening Range Regime Model (ORRM) Implementation & Backtest
+# Opening Range Regime Model — Implementation Plan
 
-> Status: **planning only — do not implement from this file alone.** This doc defines the
-> intended project, mirroring the established pattern in `../retest` and `../sfp-reversion`
-> where relevant, adapted to this strategy. It is deliberately **corrigible**: every choice
-> the paper leaves open is listed as a `[DECISION]` with a proposed default in §11 — correct
-> those rows before any code is written. The paper summary lives in
-> `research/strategy-opening-range-summary.md`; the paper itself in `research/ssrn-7799218.pdf`.
+## 1. Objective
 
-## 0. Goal and non-goals
+Build a complete research system for the Opening Range Regime Model (ORRM) on
+E-mini Nasdaq-100 futures: data acquisition and caching, session construction,
+regime classification, rule-based trade generation, an intraday backtest engine,
+controls and robustness experiments, statistical validation, and percentage-based
+reporting. The system reproduces the published backtest, scores the frozen rules
+on pre-specified holdout windows, and produces a documented verdict on whether an
+edge survives out-of-sample testing.
 
-**Goal:** replicate the paper's backtest end-to-end on our own data/engine, then subject
-the frozen rules to our standard validation gates, and report an honest verdict.
+Primary reporting unit: **% of allocated capital**, using $50,000 per contract as
+the capital base (the paper's convention), with $ per contract (1 NQ = $20/point)
+shown alongside.
 
-**Non-goals (v1):** live trading, tweaking band edges/rules to improve results, testing
-other instruments/sessions as anything but a later transfer check, sizing optimisation.
+## 2. Scope
 
-**Reporting convention (applies everywhere):** headline returns in **% of allocated
-capital**. Paper's convention is $50,000 capital per contract — used for replication
-targets `[DECISION D7]`. Dollar-per-contract shown alongside, never alone.
+**In scope**
 
-## 1. Strategy being implemented (from the paper — frozen rules)
+- NQ futures intraday backtest, percent-scale (full history) and point-band
+  (2024 onward / live format) variants.
+- All nine regimes R1–R9, including both stand-aside bands.
+- Controls: no-split, three-band, plain 30-minute breakout, random-direction
+  mirror, buy-and-hold.
+- Validation: holdout scoring, mirror-direction gate, walk-forward evaluation,
+  walk-forward rule assignment, significance/deflated Sharpe, band-edge and
+  cost sensitivity, reshuffle drawdown odds, regime/year/month diagnostics.
+- Optional follow-on experiments, each gated separately: ES transfer, VXN
+  quartile conditioning, probability of backtest overfitting (PBO),
+  1-minute fill-path rerun.
 
-Single input per session: width (points) of the NQ 9:30–10:00 ET opening range.
-Nine bands R1–R9 (each includes upper bound), one fixed rule per band:
+**Out of scope**
 
-| Regime | Width | Rule | Stop | Target | Management | Out |
-|---|---|---|---|---|---|---|
-| R1 | ≤100 | Follow first 15-min close outside (10:15–14:00) | Far side of range | +250pts | BE at +50 | 17:00 |
-| R2 | 100–150 | Hour fade: break by 10:45, back inside at 11:00 close → fade | 50 | — | +150 → stop to +50 | 16:00 |
-| R3 | 150–175 | Retest: limit at broken edge after first break (by 10:45); no fill by 11:00 → no trade | Far side | +350 | BE at +50 | 17:00 |
-| R4 | 175–200 | First touch: stops at both edges from 10:00, OCO, cancel 11:00 | 200 | — | BE at +50 | 17:00 |
-| R5 | 200–250 | 11:00 follow only if still outside on break side at 11:00 | 250 | +300 | +150 → stop to +50 | 16:00 |
-| R6 | 250–275 | No trade | — | — | — | — |
-| R7 | 275–300 | Hour check at next clock-hour close (11:00–14:00): outside → follow, inside → fade, beyond other side → none | Far end of that hourly bar (≥10pts) | +350 | BE at +100 | 16:00 |
-| R8 | 300–500 | Fade first break (by 13:00); flip to follow at next hour close if still outside on break side, else keep fade. No 15-min break by 13:00 → follow first hourly close outside (by 15:00) | Fade 350 / follow 150 | 450 both legs | Fade BE at +200; follow +200 → stop to +100 | 16:00 fade / 17:00 follow |
-| R9 | >500 | No trade | — | — | — | — |
+- Live order execution.
+- Rule or band-edge tuning on holdout data.
+- Instruments other than NQ (ES only as a transfer check).
+- Portfolio construction across instruments.
 
-One contract ($20/pt), one position at a time (R8 legs sequential, each a separate
-trade for costs). No indicators, prior-day data, news, or discretion. Holidays and
-early-close sessions excluded.
+## 3. Strategy specification
 
-## 2. Project template (adapted from `retest` / `sfp-reversion`)
+Single input per session: width in index points of the 9:30–10:00 ET opening
+range. Each band includes its upper bound. Regime assignments by width, with the
+fixed rule per band:
 
-Both sibling projects use the same skeleton; we reuse it and change only what this
-strategy requires:
+| Regime | Width (pts) | Rule | Entry | Stop | Target | Management | Flat |
+|---|---|---|---|---|---|---|---|
+| R1 | ≤100 | Follow | First 15-min close outside range, closes 10:15–14:00; enter at that close in break direction | Far side of range | +250 pts | Breakeven at +50 | 17:00 ET |
+| R2 | 100–150 | Hour fade | First break out by 10:45; if 11:00 close back inside, fade at 11:00 close; otherwise no trade | 50 pts | — | At +150, stop to +50 | 16:00 |
+| R3 | 150–175 | Retest follow | Limit at broken edge after first break (by 10:45); expire 11:00 if unfilled | Far side of range | +350 pts | Breakeven at +50 | 17:00 |
+| R4 | 175–200 | First touch | Buy stop at range high, sell stop at range low from 10:00, OCO; cancel 11:00 | 200 pts | — | Breakeven at +50 | 17:00 |
+| R5 | 200–250 | 11:00 follow | First break by 10:45; enter at 11:00 close only if still outside on break side | 250 pts | +300 pts | At +150, stop to +50 | 16:00 |
+| R6 | 250–275 | Stand aside | No trade | — | — | — | — |
+| R7 | 275–300 | Hour check | At next clock-hour close (11:00–14:00): outside on break side → follow; inside → fade; beyond other side → no trade | Far end of that hourly bar, min 10 pts | +350 pts | Breakeven at +100 | 16:00 |
+| R8 | 300–500 | Fade, then flip | Fade first 15-min close outside (by 13:00). At next hour close: still outside on break side → close fade, follow; otherwise keep fade. No 15-min break by 13:00 → follow first hourly close outside (by 15:00) | Fade 350 pts; follow 150 pts | 450 pts, both legs | Fade: breakeven at +200. Follow: at +200 stop to +100 | 16:00 fade; 17:00 follow |
+| R9 | >500 | Stand aside | No trade | — | — | — | — |
 
-```
-opening-range/
-  plan.md                  # this file (planning; later superseded as spec)
-  strategy.md              # LATER: exhaustive tradable spec (from paper Table 1)
-  README.md                # pipeline, run commands, honest findings/verdict
-  config.yaml              # EVERY tunable number — strategy code never hardcodes
-  pyproject.toml           # uv, Python 3.12 (see §3)
-  .python-version            # 3.12
-  .gitignore               # .venv, data/, reports/, caches, notebooks ckpts
-  research/
-    ssrn-7799218.pdf       # the paper (moved here)
-    strategy-opening-range-summary.md  # paper-only summary
-    # LATER: sweep/control harnesses, results/, logs/ (one log per run)
-  src/opening_range/
-    __init__.py
-    config.py              # typed config reader (Config.from_file/get/section)
-    data/
-      schema.py            # canonical OHLC frame (reuse pattern verbatim)
-      loader.py            # cache path + fetch dispatch (extend M5, see §4)
-      tvws.py              # TradingView websocket scraper (reuse pattern)
-      sessions.py          # NEW: session slicing, ET clock, opening-range build
-    signals/
-      regimes.py           # NEW: width → regime assignment (point & percent scale)
-      rules.py             # NEW: R1–R9 order intents (entry/stop/target/mgmt/out)
-    backtest/
-      engine.py            # NEW intraday session engine (see §6; NOT the FX engine)
-    validation/
-      random_baseline.py   # mirror-direction coin test (adapted, see §7)
-      walk_forward.py      # rolling IS/OOS windows (reuse pattern)
-      significance.py      # Sharpe CI + deflated Sharpe (reuse pattern)
-      sensitivity.py       # parameter/cost/edge sweeps (reuse pattern)
-      holdouts.py          # NEW: paper's era scoring vs pre-set criteria
-      controls.py          # NEW: no-split, 3-band, plain breakout (paper §6)
-    report/
-      metrics_table.py     # % -first metrics (see §7)
-      equity_curve.py      # $ and % curves + underwater plot
-    cli.py                 # fetch / signals / backtest / validate / compare
-  tests/                   # one file per module (see §8)
-  data/cache/              # parquet, git-ignored, re-fetchable
-  reports/                 # generated, git-ignored
-```
+Position rules: one contract, one position at a time; R8 legs are sequential and
+each leg is a separate trade for cost accounting; no overnight positions;
+holidays and early-close sessions excluded; no indicators, prior-day inputs,
+news filters, or discretionary elements.
 
-Dropped vs siblings: `levels/`, `confirmation/`, `portfolio.py` (single instrument —
-overlap/group logic is irrelevant), `philosophy.md` `[DECISION D10]`.
+## 4. Data
 
-## 3. Tooling (copied pattern, Phase 0)
+### 4.1 Instrument and source
 
-- Python **3.12**, **uv** (`uv sync --extra dev`), `uv_build` backend, src layout.
-- Runtime deps (same as siblings): numpy, pandas, scipy, matplotlib, pyarrow, pyyaml,
-  websocket-client. Dev: pytest, ruff (+ jupyterlab/nbstripout only if notebooks wanted).
-- CLI entry: `opening-range = "opening_range.cli:main"`.
-- Ruff: line-length 100, py312, `E,F,I,UP,B` (ignore E501). Pytest: `testpaths=["tests"]`.
+- Instrument: CME E-mini Nasdaq-100 futures, continuous front month
+  (TradingView `CME_MINI:NQ1!`), 5-minute bars, not back-adjusted. All trades
+  close intraday, so roll adjustment does not enter trade P&L.
+- Coverage target: Jan 2012–Nov 2026 (paper: 3,716 complete sessions; 3,488
+  through Dec 2025). Achievable coverage is established by a data audit before
+  signal work begins; the replicated window is the audited window, stated
+  explicitly in every report.
+- Optional series (follow-on experiments only): `CME_MINI:ES1!` 5-min bars;
+  `CBOE:VXN` daily closes.
 
-## 4. Data plan — the critical path (do this first, gate everything on it)
+### 4.2 Session definition
 
-Paper data: TradingView `CME_MINI:NQ1!` continuous front-month 5-min bars, not
-back-adjusted; from 8 Dec 2011; study 3 Jan 2012–30 Nov 2026; **3,716 complete
-sessions** (3,488 through Dec 2025). Session complete ⇔ 5-min bars 10:00–13:00 ET
-present **and** closing 5-min bar of every quarter-hour 13:00–16:00 present
-(excludes holidays/early closes by construction).
+- Storage timezone: UTC. Session logic timezone: America/New_York (DST-aware).
+- Session = ET date of the 09:30 open, 09:30–17:00 ET. Pre-09:30 Globex bars are
+  excluded from signal generation.
+- Complete-session rule (paper): 5-min bars present 10:00–13:00 ET and the
+  closing 5-min bar of every quarter-hour 13:00–16:00 ET. Sessions failing the
+  rule (holidays, early closes, gaps) are excluded and counted in the data audit.
 
-Sibling loader already supports `M5` → TV interval `"5"` and pages newest-first in
-5,000-bar chunks, but `fetch_history(max_chunks=12)` caps at ~60k bars — far short of
-~14 years of M5 (~340k+ bars). `[DECISION D1]` options:
+### 4.3 Ingestion and cache
 
-- **(a) Proposed:** reuse TVWS scraper, fetch in year-sized slices with raised
-  `max_chunks`, symbol `CME_MINI:NQ1!` via config `data.tradingview.symbols:
-  NQ: [NQ1!, CME_MINI]`; cache `data/cache/NQ_M5.parquet`.
-- (b) Alternative vendor for CME NQ futures history if (a) cannot reach 2012.
+- TradingView websocket scraper with newest-first paging (`request_more`),
+  fetching M5 bars in year-sized slices to reach the full history.
+- Symbol mapping lives in `config.yaml`: `NQ: [NQ1!, CME_MINI]`.
+- Cache: validated parquet at `data/cache/NQ_M5.parquet` (git-ignored).
+- Canonical frame contract: DatetimeIndex `timestamp` (UTC-aware, sorted, unique),
+  columns `open, high, low, close, volume` (float64). Validation rejects
+  duplicates, missing/non-numeric values, and high < low.
+- Ingestion report per fetch: bars retrieved, date range, sessions passed/failed
+  the completeness rule, gap list.
 
-**Phase-0 gate (must pass before any strategy code):** fetch one early month (e.g.
-Jan 2012) and one recent month (e.g. Nov 2026); report sessions found vs paper-era
-expectation, bar completeness by the paper's session rule, and duplicate/gap audit
-via `schema.validate_ohlc`. Record achievable start date — replication window is
-whatever passes completeness, stated honestly, not silently truncated.
-`[DECISION D2]` instrument fidelity: `NQ` futures (paper) vs existing `NAS100_USD`
-OANDA CFD cache in siblings — default **NQ futures** for replication; NAS100 only as
-a later robustness variant, never mixed into headline.
-
-Also needed later (optional, phase-gated): `CBOE:VXN` daily closes (VXN-quartile
-check), `CME_MINI:ES1!` (ES transfer check), 1-min bars (fill-path check).
-
-Timezone handling `[DECISION D3]`: store UTC (schema), convert to **America/New_York**
-for all session logic (9:30/10:00/11:00/hour closes, DST by ET date). Session date =
-ET date of the 9:30 open. Globex overnight bars before 9:30 are ignored (paper uses
-cash session only); rolls: none needed (continuous series, flat intraday) — but the
-front-month rollover days' bars are whatever `NQ1!` prints, as in the paper.
-
-## 5. Signals plan
-
-`sessions.py`: slice each ET session (09:30–17:00), build the opening range
-(high/low 09:30–10:00 from 5-min bars), 15-min closes (10:15…), hourly closes
-(11:00…16:00), and the paper's completeness filter. Bar aggregation from 5-min:
-15-min bars aligned to ET clock quarters; the 16:00–17:00 hour stays hourly
-(matching paper engine stepping: 5-min to 12:55, 15-min 13:00–15:45, hourly 16–17).
-
-`regimes.py`: width → R1–R9 on two scales `[DECISION D4]`:
-- `points`: bands as frozen (pts).
-- `percent`: rescale session prices by *k* = 22,000/9:30-open, apply point bands,
-  divide P&L by *k*. Headline replication uses percent; point bands reported for
-  2024–25 and 2026, and for live.
-
-`rules.py`: one function per regime emitting order intent(s) — entry type
-(close / stop / limit), entry trigger time window, direction, stop price/dist,
-target, management triggers (breakeven, lock-profit), time-out, and for R8 the
-second-leg flip logic. All numbers from `config.yaml` (`regimes:` section mirroring
-paper Table 1). No signal may use data after its trigger bar; regime known only
-at 10:00 ET.
-
-## 6. Backtest engine plan (new semantics — do not reuse the FX engine as-is)
-
-Sibling engine (next-bar market fills, limit expiry, pip costs, 1%-risk sizing) is
-the wrong shape. New session engine, same code pattern (params dataclass
-`from_config`, `BacktestResult(trades_df, equity_curve)`):
-
-- **Fills:** close-based entries fill **at the signal close** (paper); stop/limit/
-  target/protective orders fill at their price when touched. Within-bar path when
-  both stop and target are inside one bar: prior close → nearer extreme → far
-  extreme → close (paper assumption — make it a config flag so a 1-min/next-bar
-  variant can be run later `[DECISION D5]`).
-- **Orders:** OCO for R4; R3 limit expiry 11:00; R8 sequential legs (fade, then
-  optional flip) each logged/costed as a trade.
-- **Management:** breakeven and lock-profit stop moves trigger on touched price;
-  time exits 16:00/17:00 ET intraday (not overnight/session rules from siblings).
-- **Costs (config, paper arithmetic):** fees $15/trade; slippage scenarios
-  `fees_only | flat50 | price_scaled` where price-scaled =
-  max($10, $50×open/22,000) per trade. Headline stress = flat $50. Also report
-  per-era points-of-slippage absorbed (paper Table 12).
-- **Sizing `[DECISION D6]`:** 1 contract flat ($20/pt → $ P&L), reported as % of
-  $50k capital/contract. The siblings' 1%-risk sizing is **not** used for headline;
-  any account-% variant is a separate, clearly labelled run.
-- **Trades schema:** paper-aligned columns — session date, regime, leg, direction,
-  entry/exit ts+price, exit_reason (stop/target/time/breakeven/lock), gross $,
-  costs $, net $, points. Equity on **closed daily** $ P&L (paper drawdown basis),
-  plus % of capital series.
-
-## 7. Validation & reporting plan (paper tests first, sibling gates adapted)
-
-Run in this order; every test pre-specified in writing before it is run (sibling habit):
-
-1. **Headline replication (percent scale, 2012–2025):** sessions 3,488; trades 2,149;
-   after fees +487.7% of $50k capital (Sharpe 1.06, max DD −54.8%); after $50 slip
-   +272.8% (Sharpe 0.59, max DD −116.1%); price-scaled slip +393.8%. Tolerance
-   `[DECISION D8]`: exact session/trade counts if same data+engine; P&L within a
-   stated % band, discrepancies itemised (data vendor/fill differences).
-2. **Holdout scoring (paper §5 criteria):** PASS = profitable after slippage &
-   PF-slip ≥1.2; WEAK PASS = fees-only profitable; FAIL = fees-unprofitable.
-   Windows: 2012–14, 2015–20, pooled 2012–20, seen-not-fitted 2021–23, fitting 2024–25.
-   Targets: H2 FAIL (fees −6.8% cum. of $50k), H1 WEAK PASS, pooled slip −68.7% cum.
-3. **Controls (same engine/sessions/costs):** no-split (R1 rule daily), 3-band,
-   plain 30-min breakout, random-direction mirror, buy-and-hold (roll-adjusted
-   per paper §6.2). Targets after slip: no-split −76.0% cum., 3-band ≈−1.1% cum.,
-   9-band +272.8% cum. (all % of $50k).
-4. **Random/mirror baseline gate (always first in `backtest` CLI):** mirror each
-   trade (same entry/stop/target/time, opposite side), 2,000 draws fixed seed;
-   model must beat the draw distribution (paper: 0/2,000 match full-period after fees).
-   Plus sibling-style random-entry sanity that the engine itself is honest.
-5. **Walk-forward:** sibling rolling IS→OOS on the percent-scale series for any
-   tuning claim, **plus** paper's walk-forward rule assignment (§7) as a named
-   experiment (bands fixed; yearly pick per-band best-of-8 on prior 2 years).
-6. **Significance:** daily Sharpe CI, PSR/DSR with an explicit effective-trials
-   assumption (paper: survives DSR≥0.95 after fees only if trials ≲89; after
-   slippage ≲2 — report both, don't cherry-pick). Trade-count and regime-count
-   caveats stated.
-7. **Sensitivity:** band edges ±10/±25 pts together (retain-% of headline slip
-   profit); cost scenarios; point vs percent by era; single-edge shifts only if
-   time permits (paper lists as not run).
-8. **Diagnostics:** per-regime and per-year/month tables; exit-reason split;
-   trade distribution (median ≈ −0.03% of $50k, best-5% share); concentration
-   (ex-top-20 sessions); Monte Carlo reshuffle drawdown odds; VXN quartiles and
-   ES transfer as **phase-2 optional** experiments.
-9. **PBO** (8⁹ assignments, CSCV): phase-2 optional; bands-fixed limitation stated.
-
-Reports: metrics table (% first), equity curve ($ + % of capital), underwater
-(drawdown %) chart, per-era/regime/year tables as CSV under `reports/` (git-ignored).
-README ends with an honest verdict section like siblings' ("no edge survives OOS"
-style) — in-sample green adopts nothing.
-
-## 8. Tests plan (one file per module, sibling style)
-
-`test_schema`, `test_loader` (symbol mapping `CME_MINI:NQ1!`, M5 interval, cache),
-`test_sessions` (ET/DST session slicing, completeness rule, opening-range build,
-15-min/hourly close alignment), `test_regimes` (boundary inclusivity: 100.00=R1,
-100.25=R2; percent-scale *k* maths), `test_rules` (each R1–R9 on synthetic bars:
-triggers, windows, no-trade cases, R8 flip/no-flip), `test_backtest` (intrabar
-path stop-vs-target ordering, BE/lock moves, time exits, OCO cancel, R3 limit
-expiry/fill-on-touch, R8 two legs + costs per leg, fees/slip scenarios,
-percent-scale P&L÷*k*), `test_random_baseline` (mirror construction, seed stability),
-`test_validation` (holdout criteria, WF windows, Sharpe CI/DSR on known series),
-`test_report` (% conversions), `test_cli` (fetch/signals/backtest/validate/compare
-smoke on synthetic data), `test_config` (every paper Table-1 number present).
-Golden checks: paper Fig. 4 example sessions (e.g. R8 10 Jun 2026 target trade
-+$8,985 after fees) reproduced bar-for-bar once data is available.
-
-## 9. CLI plan (sibling verbs, adapted)
+## 5. System architecture
 
 ```
-uv run opening-range fetch NQ --granularity M5 --start 2012-01-01   # paging by year slices
-uv run opening-range signals NQ --start ... --end ... --out signals.csv
-uv run opening-range backtest NQ --scale percent --cost flat50     # + mirror gate + plots
-uv run opening-range validate NQ                                   # holdouts + WF + significance
-uv run opening-range validate NQ --parameter band_shift --values -25 -10 10 25
-uv run opening-range compare                                       # controls + rivals, era table
+config.yaml                  every tunable number (no strategy constants in code)
+src/opening_range/
+  config.py                  typed config reader (from_file / get / section)
+  data/
+    schema.py                OHLC validation, concat, empty frame
+    loader.py                cache paths, fetch dispatch, symbol mapping
+    tvws.py                  TradingView websocket history paging
+    sessions.py              ET session slicing, completeness filter,
+                             opening range, 15-min/hourly close series
+  signals/
+    regimes.py               width → regime (points and percent scales)
+    rules.py                 R1–R9 order intents: entry, stop, target,
+                             management triggers, time-out
+  backtest/
+    engine.py                intraday session engine (fills, costs, P&L)
+  validation/
+    random_baseline.py       mirror-direction coin test
+    walk_forward.py          rolling in-sample → out-of-sample evaluation
+    significance.py          Sharpe CI, probabilistic/deflated Sharpe
+    sensitivity.py           parameter, cost, and band-edge sweeps
+    holdouts.py              era scoring against pre-set pass criteria
+    controls.py              no-split, 3-band, plain breakout, buy-and-hold
+  report/
+    metrics_table.py         percentage-first metrics and era/regime tables
+    equity_curve.py          $ and % equity curves, underwater chart
+  cli.py                     fetch / signals / backtest / validate / compare
+tests/                       one test file per module
+research/                    experiment harnesses, results/, logs/
+data/cache/                  parquet cache (git-ignored)
+reports/                     generated tables and charts (git-ignored)
 ```
 
-`portfolio` command from siblings is dropped (single instrument) `[DECISION D9]`;
-`compare` replaces it.
+Project tooling: Python 3.12, uv, src layout, `uv_build` backend; runtime
+dependencies numpy, pandas, scipy, matplotlib, pyarrow, pyyaml, websocket-client;
+dev dependencies pytest and ruff; CLI entry point `opening-range`.
 
-## 10. Phases & exit gates
+## 6. Configuration
 
-| Phase | Work | Exit gate |
+All numbers live in `config.yaml`, grouped by domain:
+
+- `data`: cache directory, TradingView granularity/symbols, fetch paging limits.
+- `session`: ET open/close times, completeness requirements, bar aggregation.
+- `regimes`: band edges (points and percent), per-regime entry windows,
+  stops, targets, breakeven/lock triggers, time-outs.
+- `scale`: `percent | points` selection for a run; percent-scale reference
+  price 22,000.
+- `backtest`: fees per trade ($15), slippage scenario
+  (`fees_only | flat50 | price_scaled`), price-scaled formula parameters,
+  contract multiplier ($20/pt), capital base per contract ($50,000),
+  intrabar path mode.
+- `validation`: walk-forward window lengths, deflated-Sharpe trial count,
+  mirror-draw count and seed, holdout criteria, band-shift values.
+- `report`: output directory, figure size.
+
+## 7. Signal construction
+
+1. Slice each ET session; drop incomplete sessions under the completeness rule.
+2. Build the opening range: high/low of 09:30–10:00 ET bars; width = high − low.
+3. Build trigger series: 15-minute closes from 10:00 ET; hourly closes
+   11:00–16:00 ET; 5-minute bars retained for engine stepping
+   (engine resolution: 5-min to 12:55, 15-min 13:00–15:45, hourly 16:00–17:00).
+4. Assign regime by width:
+   - Points scale: bands as in §3.
+   - Percent scale: multiply all session prices by *k* = 22,000 / 09:30 open,
+     apply point bands, divide resulting P&L by *k*.
+5. Emit order intents per regime rule (§3): entry type (close, stop, limit),
+   trigger window, direction, stop price/distance, target, management triggers,
+   time-out. R8 emits a fade intent plus a conditional flip instruction.
+6. No output at any timestamp uses data after that timestamp; regime is known
+   only at 10:00 ET.
+
+Outputs: `signals.csv` (one row per intent/leg: session, regime, scale,
+direction, entry type/time/price, stop, target, management levels, time-out)
+for inspection and engine input.
+
+## 8. Backtest engine
+
+Event-driven, bar-by-bar over the execution resolution in §7.3.
+
+- **Fills:** close-based entries fill at the signal close. Stop, limit, target,
+  and protective-stop orders fill at their price when touched.
+- **Intrabar path:** when stop and target lie in the same bar, price travels
+  prior close → nearer extreme → far extreme → close, determining which fills
+  first (config flag; 1-minute/next-bar variants are follow-on experiments).
+- **Order logic:** R4 one-cancels-other with 11:00 expiry; R3 limit expiry
+  11:00; R8 sequential legs with flip at the next hour close (each leg logged
+  and costed separately).
+- **Management:** breakeven moves and lock-profit stop moves trigger on touched
+  price; time exits at 16:00 or 17:00 ET per regime; forced flat at session end;
+  no position carried across sessions.
+- **Costs:** fees $15 per trade; slippage per scenario in §6 (flat $50/trade
+  headline stress; price-scaled = max($10, $50 × open/22,000) per trade).
+  Costs are charged per completed trade leg.
+- **P&L:** points × $20, minus costs; percent-scale runs divide by *k* after
+  applying point rules, returning actual dollars at session prices.
+- **Outputs:** `trades.csv` (session, regime, leg, direction, entry/exit
+  timestamp and price, exit reason ∈ stop/target/time/breakeven/lock,
+  gross %, costs %, net % of capital, net $), daily equity series ($ and %),
+  per-session records including no-trade sessions for Sharpe denominators.
+
+## 9. Validation experiments
+
+Each experiment is specified in writing (window, criteria, costs) before it is
+run, and run once. All results reported in % of $50,000 capital unless stated.
+
+### 9.1 Headline replication (percent scale, 2012–2025)
+
+Targets: 3,488 sessions; 2,149 trades; after fees **+487.7%** cumulative
+(Sharpe 1.06, profit factor 1.39, max drawdown −54.8%); after $50 slippage
+**+272.8%** (Sharpe 0.59, PF 1.19, max DD −116.1%); price-scaled slippage
+**+393.8%**. Win rate 34%; average win 2.6× average loss; 53% long trades.
+Point-band variant reported for 2024–25 (target after fees +252.1% cumulative,
+Sharpe 2.02) and Jan–Nov 2026 separately, labelled in-window.
+
+### 9.2 Holdout scoring
+
+Criteria: PASS = profitable after slippage with PF-slip ≥ 1.2; WEAK PASS =
+profitable after fees only; FAIL = unprofitable after fees.
+Windows: 2012–14, 2015–20, pooled 2012–20, 2021–23 (seen, not fitted),
+2024–25 (fitting). Targets: 2012–14 FAIL (fees −6.8% cumulative);
+2015–20 WEAK PASS (fees +78.8%, slippage −15.5% cumulative);
+pooled holdouts fees +72.0%, slippage −68.7% cumulative.
+
+### 9.3 Controls (identical engine, sessions, costs)
+
+- No-split: R1 rule applied every session. Target: +246.5% fees-only,
+  −76.0% after $50 slippage cumulative.
+- Three-band: ≤150 R1 rule, 150–300 R3 rule, >300 R8 rule, no stand-aside.
+  Target: −1.1% cumulative after $50 slippage.
+- Plain 30-min breakout, random-direction mirror, buy-and-hold (roll-adjusted).
+  Era scoring: model wins an era only if it beats every rival including
+  buy-and-hold after slippage (paper result: 0 of 5 eras).
+
+### 9.4 Mirror-direction gate
+
+Each trade mirrored (same entry time/price, stop distance, target, time limit,
+opposite side). 2,000 seeded draws; report median, 95th percentile, best draw,
+and per-era p-values. The gate runs inside every `backtest` invocation.
+
+### 9.5 Walk-forward evaluation and rule assignment
+
+- Rolling in-sample → out-of-sample windows (config lengths) for any tuning
+  claim; minimum trades per window enforced.
+- Walk-forward rule assignment: nine bands fixed; at each year start, per band
+  select the best of {R1,R2,R3,R4,R5,R7,R8 rules, no-trade} by after-fee result
+  over that band's prior-two-year sessions; trade it for the year.
+  Target (2014–25, after $50 slippage): +376.3% cumulative vs frozen +315.4%.
+
+### 9.6 Significance
+
+Daily P&L Sharpe with confidence interval; probabilistic and deflated Sharpe
+ratio reported at stated effective-trial counts (paper benchmarks: full-period
+DSR ≥ 0.95 holds to ≈89 trials after fees, ≈2 trials after slippage; fitting
+window ≈130 / ≈45). Trial-count assumptions are printed with every DSR figure.
+
+### 9.7 Sensitivity and robustness
+
+- Band edges: all eight edges shifted together by −25/−10/+10/+25 points
+  (percent scale at 22,000); report retained % of headline after-slippage profit
+  (targets: 34% / 85% / 98% / 80%) and sessions reassigned.
+- Costs: fees-only, flat $50, price-scaled, plus per-era slippage tolerance in
+  points per round trip (target full-period: 5.7 pts).
+- Monte Carlo reshuffles (10,000, fixed seed): drawdown distribution vs actual.
+- Concentration: P&L excluding top-10/top-20 sessions; best-5%-of-trades share;
+  exit-reason decomposition (stops/targets/time/breakeven-lock).
+- Per-regime and per-year/month tables; regime-mix by year; VXN-quartile
+  conditioning and ES transfer as follow-on experiments with own criteria.
+
+## 10. Reporting
+
+- Metrics table (per run): trades, win %, avg win/loss (% of capital),
+  gross/fees/slippage/net (% cumulative and %/yr), profit factor, Sharpe
+  (daily, √252), max drawdown (% of capital), % profitable months/years.
+- Equity curves: $ per contract and % of $50,000 capital (dual series),
+  underwater chart in %.
+- Era, regime, year, and month tables (CSV + rendered summary), all under
+  `reports/` (git-ignored).
+- Experiment log: one entry per run under `research/logs/`, results CSVs under
+  `research/results/`, recording config, data window, scale, and cost scenario.
+- README verdict section: headline replication deltas vs paper targets, holdout
+  outcomes, control outcomes — stated in % of capital, with losing windows
+  reported at the same prominence as winning windows.
+
+## 11. CLI
+
+```
+opening-range fetch NQ --granularity M5 [--start YYYY-MM-DD] [--end YYYY-MM-DD]
+opening-range signals NQ [--start ..] [--end ..] [--scale percent|points] [--out signals.csv]
+opening-range backtest NQ [--scale ..] [--cost fees_only|flat50|price_scaled] [--start ..] [--end ..]
+opening-range validate NQ [--parameter band_shift|cost|..] [--values ..]
+opening-range compare            # controls + rivals era table
+```
+
+Percentages are the default display unit in all command output.
+
+## 12. Testing
+
+One test file per module. Required coverage:
+
+- `test_schema`: frame contract violations rejected; UTC normalisation.
+- `test_loader`: symbol mapping (`CME_MINI:NQ1!`), M5 interval mapping,
+  cache round-trip, paging termination.
+- `test_sessions`: ET/DST slicing, completeness rule, opening-range build,
+  15-min/hourly close alignment, holiday/early-close exclusion.
+- `test_regimes`: boundary inclusivity (100.00 → R1; 100.25 → R2), percent-scale
+  *k* arithmetic and inverse-P&L scaling.
+- `test_rules`: each regime R1–R9 on synthetic bars — trigger windows, entry
+  types, no-trade cases, R3 expiry, R4 OCO, R7 hour-check branches,
+  R8 fade/flip/fallback branches.
+- `test_backtest`: intrabar stop-vs-target ordering, breakeven/lock moves,
+  time exits, OCO cancellation, R8 two-leg accounting, per-leg costs under all
+  three cost scenarios, one-position-at-a-time enforcement.
+- `test_random_baseline`: mirror construction, seeded reproducibility,
+  draw-distribution statistics.
+- `test_validation`: holdout PASS/WEAK/FAIL criteria, walk-forward window
+  generation, Sharpe CI/DSR against known series.
+- `test_report`: $ → % of capital conversions.
+- `test_config`: every §3 parameter present in config; no strategy constants
+  in code (asserted by construction in modules).
+- `test_cli`: smoke run of each command on synthetic data.
+- Golden sessions from the paper (2026 examples per regime, incl. the R8
+  +450-point target trade) reproduced from stored bars.
+
+Quality gates: full pytest suite green; ruff check and format check clean.
+
+## 13. Delivery phases
+
+| Phase | Deliverable | Exit criterion |
 |---|---|---|
-| 0 Scaffold | uv/pyproject/config skeleton, git, tests harness | `uv sync` + empty suite green |
-| 1 Data spike | TVWS M5 paging for `CME_MINI:NQ1!`, completeness audit | Session counts match paper by era (± stated tolerance) |
-| 2 Sessions+rules | §5 modules + tests | Synthetic-bar tests per regime pass; boundaries exact |
-| 3 Engine | §6 session engine + costs | Fig.4/5 golden sessions reproduce; mirror gate runs |
-| 4 Replication | Percent-scale headline 2012–25; point bands 2024–26 | Counts/P&L vs paper targets itemised (§7.1) |
-| 5 Controls+holdouts | §7.2–7.3 scoring | Era table complete **including losing windows** |
-| 6 Validation | Mirror, WF, significance/DSR, edge-shift & cost sensitivity | Verdict written from OOS only |
-| 7 (optional) | WF rule assignment, PBO, ES, VXN, 1-min rerun | Each pre-specified before running |
-| 8 Report | README findings + reports/ artefacts | Honest verdict; no in-sample-only claims |
+| 0. Scaffold | Repo layout, pyproject, config skeleton, test harness | `uv sync` succeeds; empty suite green |
+| 1. Data | TVWS M5 paging for NQ1!, cache, completeness audit | Session counts by year documented; gaps itemised |
+| 2. Sessions & rules | `sessions.py`, `regimes.py`, `rules.py` + tests | Synthetic-bar regime tests pass; boundaries exact |
+| 3. Engine | Session engine, costs, % reporting | Golden sessions reproduce; mirror gate operational |
+| 4. Replication | Percent-scale headline; point-band 2024–26 | Counts exact on audited data; P&L deltas vs §9.1 itemised |
+| 5. Controls & holdouts | §9.2–9.3 era tables | All eras reported, including losing windows |
+| 6. Validation | §9.4–9.7 experiments | Verdict based on out-of-sample results only |
+| 7. Follow-ons | Walk-forward assignment, PBO, ES, VXN, 1-min rerun | Each pre-specified before running |
+| 8. Documentation | README findings, reports/ artefacts, experiment logs | Verdict section complete; figures traceable to configs |
 
-## 11. Corrigible register — correct these before coding
+## 14. Acceptance criteria
 
-| ID | Decision | Proposed default | Alternatives |
-|---|---|---|---|
-| D1 | NQ futures data source/depth | TVWS `CME_MINI:NQ1!` M5, year-sliced paging | Other CME vendor; shorter window (state honestly) |
-| D2 | Instrument fidelity | NQ futures (`NQ1!`) | `NAS100_USD` CFD (siblings' cache) |
-| D3 | Session/timezone | ET (America/New_York) cash session 09:30–17:00, UTC storage | UTC-hour rules (siblings) — rejected: paper is ET-clock |
-| D4 | Scales | Percent headline; points 2024–25/2026/live | Points only |
-| D5 | Intrabar fills | Paper path (close→near→far→close), close fills at close, limits on touch | Next-bar fills; 1-min rerun (phase 2) |
-| D6 | Sizing | 1 contract, $20/pt | 1%-risk account sizing (separate labelled run only) |
-| D7 | % denominator | $50,000/contract (paper convention), labelled | Live account equity % |
-| D8 | Replication tolerance | Exact counts on same data; P&L deltas itemised | Loose tolerance (state number) |
-| D9 | CLI surface | fetch/signals/backtest/validate/compare | Keep sibling `portfolio` verb |
-| D10 | Docs set | plan.md now → strategy.md (spec) + README later; no philosophy.md | Add philosophy.md (paper §8 mechanisms) |
+- Data audit matches paper session counts by era, or every difference is
+  documented with cause (vendor, gaps, holidays).
+- Percent-scale headline reproduces 2,149 trades and cumulative net return
+  within the stated tolerance (§9.1); deviations explained trade-category by
+  trade-category.
+- Holdout and control tables complete with pre-set criteria applied unchanged.
+- Mirror gate, walk-forward, significance, and sensitivity suites run from the
+  CLI with recorded configs and seeds.
+- Full test suite and lint green; every % figure traceable to a config + data
+  window + cost scenario recorded in `research/logs/`.
 
-Paper ambiguities to resolve in code docs (not silently): R7 stop = "far end of that
-hourly bar" (which bar/stop side — Table 1 wording); R8 no-break-by-13:00 fallback
-(hourly-close entry details); R3 limit fill-on-touch flattery (unmeasured in paper);
-effective-trials count for DSR (paper: unmeasured).
+## 15. Risks and limitations
+
+- **Data depth:** 14 years of M5 bars (~340k+) exceed single-pull paging limits;
+  ingestion is the schedule-critical path.
+- **Fitting-window dominance:** 72% of the paper's after-slippage profit sits in
+  2024–25, inside the design window; holdouts are weak/failing. Replication
+  success does not validate the design — out-of-sample scoring decides.
+- **Fine-band dependence:** coarse controls (≈0% cumulative) show the result
+  lives in the nine-band assignment, the most overfit-prone component.
+  Deflated-Sharpe benchmarks (§9.6) quantify the multiple-testing burden.
+- **Fill realism:** 5-minute bars with an assumed intrabar path; limit fills on
+  touch (R3 effect unmeasured in the paper); no queue modelling; live fills
+  differ from backtest fills.
+- **Price-level dependence:** point bands are calibrated near NQ = 22,000; at
+  materially higher prices the percent/point regime mix diverges (paper's
+  pre-set trigger: re-score scales if NQ opens above 35,000).
+- **Single market/session:** frozen rules lose after slippage on ES; results do
+  not transfer across instruments or sessions without separate validation.
+- **Low-volatility regimes:** calmest-quartile sessions (VXN) and narrow-band
+  years dominate recent losses; multi-year flat periods are in-sample history.
+
+## 16. Decisions and assumptions register
+
+Defaults below are the values carried into configuration. Each row is amendable;
+amendments restart the affected experiment scoring.
+
+| ID | Item | Default |
+|---|---|---|
+| D1 | NQ data source | TradingView websocket, `CME_MINI:NQ1!`, M5, year-sliced paging |
+| D2 | Instrument | NQ futures (paper); NAS100 CFD only as labelled variant |
+| D3 | Session clock | America/New_York, 09:30–17:00 ET; UTC storage |
+| D4 | Scales | Percent scale headline; point bands 2024–25, 2026, live format |
+| D5 | Fill model | Close fills at signal close; touched-price fills; paper intrabar path |
+| D6 | Sizing | 1 contract flat ($20/pt) |
+| D7 | Capital base for % | $50,000 per contract (paper convention) |
+| D8 | Replication tolerance | Exact session/trade counts on audited data; P&L deltas itemised |
+| D9 | CLI surface | fetch / signals / backtest / validate / compare |
+| D10 | R7 stop reference | Far end of the hourly bar in which the hour-check decision is made (min 10 pts) |
+| D11 | Effective trials for DSR | Reported as a table over trial counts; no single assumed value |
+
+## 17. Deliverables manifest
+
+```
+plan.md                                  this plan
+strategy.md                              tradable spec (from §3, expanded)
+README.md                                pipeline, commands, findings, verdict
+config.yaml                              all parameters
+pyproject.toml / .python-version         uv project (Python 3.12)
+src/opening_range/**                     data, signals, engine, validation, report, cli
+tests/**                                 one file per module + golden sessions
+research/ssrn-7799218.pdf                source paper
+research/strategy-opening-range-summary.md  paper-only summary
+research/logs/, research/results/        per-run logs and result CSVs
+data/cache/                              NQ_M5.parquet etc. (git-ignored)
+reports/                                 tables, equity/underwater charts (git-ignored)
+```
