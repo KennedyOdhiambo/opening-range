@@ -11,7 +11,7 @@ on pre-specified holdout windows, and produces a documented verdict on whether a
 edge survives out-of-sample testing.
 
 Primary reporting unit: **% of allocated capital**, using $10,000 starting capital as
-the capital base (the paper's convention), with $ per contract (1 NQ = $20/point)
+the capital base, with $ per contract (1 MNQ = $2/point)
 shown alongside.
 
 ## 2. Scope
@@ -143,8 +143,8 @@ All numbers live in `config.yaml`, grouped by domain:
 - `backtest`: fees per trade ($15), slippage scenario
   (`fees_only | flat50 | price_scaled`), price-scaled formula parameters,
   contract multiplier ($20/pt), percent-reporting capital base ($10,000),
-  live account starting capital ($10,000, fixed 1 contract), NQ/MNQ instrument
-  profiles (MNQ = $2/pt, 0.1x costs), intrabar path mode.
+  live account starting capital ($10,000, fixed 1 MNQ contract), MNQ profile
+  ($2/pt, 0.1x costs), intrabar path mode.
 - `validation`: walk-forward window lengths, deflated-Sharpe trial count,
   mirror-draw count and seed, holdout criteria, band-shift values.
 - `report`: output directory, figure size.
@@ -371,12 +371,12 @@ amendments restart the affected experiment scoring.
 | ID | Item | Default |
 |---|---|---|
 | D1 | NQ data source | Databento `NQ.c.0` continuous, `GLBX.MDP3` ohlcv-1m aggregated to 5-min, 2012-01-03 → 2026-12-28; audited cache `data/cache/NQ_M5.parquet` |
-| D2 | Instrument | NQ futures (paper); no proxy/CFD data |
+| D2 | Instrument | Databento NQ data; test position 1 MNQ (Micro E-mini) on $10,000 |
 | D3 | Session clock | America/New_York, 09:30–17:00 ET; UTC storage |
 | D4 | Scales | Percent scale headline; point bands 2024–25, 2026, live format |
 | D5 | Fill model | Close fills at signal close; touched-price fills; paper intrabar path |
 | D6 | Sizing | 1 contract flat ($20/pt) |
-| D7 | Capital base for % | $10,000 starting capital (live account; paper published $ terms shown for reference only) |
+| D7 | Capital base for % | $10,000 starting capital (1 MNQ test position) |
 | D8 | Replication tolerance | Exact session/trade counts on audited data; P&L deltas itemised |
 | D9 | CLI surface | Not implemented; notebook `notebooks/replicate.ipynb` is the validation path |
 | D10 | R7 stop reference | Far end of the hourly bar in which the hour-check decision is made (min 10 pts) |

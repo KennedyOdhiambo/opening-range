@@ -54,7 +54,8 @@ mirror/DSR/sensitivity/walk-forward; 2024–25 and Jan–Nov 2026 point bands.
   `stop`; flip is its own label.
 - **Deflated Sharpe / PSR:** corrected per-period Sharpe with Lo-style skew/
   excess-kurtosis denominator (Bailey & López de Prado); annualized Sharpe only
-  for display. 2012–25 fees DSR=0.950 at 89 trials, flat50 ~0.943 at 2 trials.
+  for display. 2012–25 fees DSR=0.950 at 89 trials, flat50 ~0.943 at 2 trials
+  (Sharpe-based, identical for NQ and MNQ).
 - **R8 tuning:** flip lock (+200 → +100) lives in `config.yaml`; unused
   `flip_be_at_pts` removed.
 - **Mirror gate:** per-era p-values added (2012–14, 2015–20, 2021–23, 2024–25,
@@ -64,60 +65,36 @@ mirror/DSR/sensitivity/walk-forward; 2024–25 and Jan–Nov 2026 point bands.
   `validation/walk_forward.py` (yearly per-band rule assignment, selection after
   fees only, scored after slippage).
 
-## Findings on audited data (2012–2025, percent scale; % on $10k starting capital)
+## Findings — 1 MNQ on a $10,000 account (2012–2025)
 
-| Scenario | Trades | Net $ | Net % | Sharpe | PF | Max DD $ | Paper net $ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| fees_only | 2,133 | +227,122 | +454.2% | 1.01 | 1.36 | 27,117 | +243,856 |
-| flat50 | 2,133 | +120,472 | +240.9% | 0.54 | 1.17 | 61,714 | +136,406 |
-| price_scaled | 2,133 | +180,693 | +361.4% | 0.80 | 1.28 | 29,493 | +196,901 |
+Test position throughout: **1 MNQ (Micro E-mini Nasdaq-100, $2/point)**, **$10,000
+starting capital**. MNQ profile: point or percent bands, $1.50 fees per leg,
+costs under fees-only, flat $5, and price-scaled `max($1, $5 × open/22,000)` slippage.
 
-Point bands: 2024–25 fees +$120,325 (311 trades, Sharpe 1.95), flat50
-+$104,775 (Sharpe 1.70); Jan–Nov 2026 fees +$117,080 (140 trades, Sharpe 3.13),
-flat50 +$110,080. Paper targets: 2024–25 fees +$126,065 (313 trades, Sharpe
-2.02); 2026 fees +$120,895 (143 trades).
-
-Holdouts (paper criteria): 2012–14 **FAIL** (fees -4.9%, slip -52.0%);
-2015–20 **WEAK PASS** (fees +64.7%, slip -28.2%, PF slip 0.94); pooled 2012–20
-WEAK PASS (fees +59.8%, slip -80.2%); 2021–23 PASS; 2024–25 PASS; full 2012–25
-**UNCLASSIFIED** (profitable after slip but PF slip 1.17 < 1.2).
-
-Controls (2012–25): no-split fees +$113,702 / slip -$46,548; 3-band fees
-+$136,341 / slip -$4,359; plain 30-min breakout fees +$193,530 / slip +$29,580
-(vs ORRM slip +$120,472). Direction beats random: overall p=0.00 (0/2,000
-draws); per-era p 0.36 / 0.05 / 0.01 / 0.01; 2026 p=1.0.
-
-Robustness: band-edge ±10/±25 retains 96%/96%/72%/35% of slip profit;
-reshuffle actual max DD $61,714 (2.4% of shuffles worse); top-10 sessions = 70%
-of slip net, net excluding top-20 = -$16,262; slippage tolerance 2.82 pts/round
-trip. Walk-forward assignment 2014–25 flat50: +$183,191 (2,641 trades,
-+366.4%) vs frozen +$120,472 (2012–25) — close to paper's "+$188,132 vs
-+$157,709 (2014–25)" comparison.
-
-### Realistic live test position: 1 MNQ, $10,000 account
-
-Notebook headline test position: **1 MNQ (Micro E-mini, $2/point)** with point
-bands + price-scaled slippage `max($1, $5 × open/22,000)` + $1.50 fees/leg
-(`MNQ` config profile = 0.1x NQ costs), **$10,000 starting capital**.
+### Headline realistic scenario — point bands + price-scaled slippage
 
 - 2012–25: 2,812 trades, net **+$25,478 (+254.8%)**, ending **$35,478**, CAGR
-  9.8%, Sharpe 0.97, PF 1.26, win 42%, avg trade +$9.06, max consecutive losses
-  16, 57% profitable years, 55% profitable months, longest underwater 3,127 days.
+  9.8%, Sharpe 0.97, PF 1.26, win rate 42%, avg trade +$9.06, max consecutive
+  losses 16, 57% profitable years, 55% profitable months, longest underwater
+  3,127 days.
 - Account path: **no ruin**; minimum equity **$7,434** on 2018-03-22; max drawdown
   **$2,603 = 26.0% of $10k**.
-- Full-size NQ on the same $10k (warning, comparison only): net +$254,782 but
-  **blown on 2013-09-11**; min equity −$15,659; max DD $26,029 = 260% of $10k.
-- Recent windows (1 MNQ, point + price-scaled): 2024–25 +$10,571 (311 trades,
-  Sharpe 1.71); Jan–Nov 2026 +$10,826 (140 trades, Sharpe 2.90).
-- Controls (2012–25, 1 MNQ + point + price-scaled): ORRM +$25,478; no-split
+- Recent windows: 2024–25 +$10,571 (311 trades, Sharpe 1.71); Jan–Nov 2026
+  +$10,826 (140 trades, Sharpe 2.90).
+- Controls (2012–25, point + price-scaled, 1 MNQ): ORRM +$25,478; no-split
   +$6,097; 3-band +$8,174; plain breakout +$12,074. Mirror p=0.00 overall
   (per-era 0.44 / 0.43 / 0.00 / 0.00). Band-edge shifts retain 39% / 87% / 71% /
   59% (−25 / −10 / +10 / +25 pts); slippage tolerance 4.53 pts/round trip.
-- DSR (2012–25 MNQ test): 0.989 / 0.968 / 0.914 at 10 / 25 / 89 trials.
+- DSR (2012–25): 0.989 / 0.968 / 0.914 at 10 / 25 / 89 trials.
 
-The notebook compares every scale (percent/points) × profile (NQ/MNQ) × cost ×
-window combination on the $10k account basis, with yearly/monthly/regime/exit
-tables, controls, mirror, significance, sensitivity, walk-forward and equity curves.
+### Other band scales and cost scenarios (1 MNQ, $10k)
+
+The notebook runs the full comparison matrix: percent vs point bands × fees-only
+vs flat $5 vs price-scaled slippage × 2012–25 / 2024–25 / Jan–Nov 2026. Holdouts,
+controls, mirror gate, DSR, sensitivity, walk-forward and equity curves are all on
+the same 1 MNQ, $10,000 basis, plus yearly/monthly returns, regime and exit-reason
+tables. Earnings on 1 MNQ are 0.1x the full-size NQ numbers because the contract
+multiplier is $2/point vs $20/point.
 
 Not implemented (labelled, not claimed): CLI, buy-and-hold rival, PBO, ES/VXN
 follow-ons, 1-min fill rerun, golden-session fixtures. Data audit through Dec
