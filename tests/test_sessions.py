@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from conftest import make_day, make_frame
 
-from opening_range.data.sessions import audit_sessions, build_sessions
+from opening_range.data.sessions import audit_sessions, build_sessions, execution_bars
 from opening_range.signals.regimes import THREE_BAND, assign_regime
 
 
@@ -45,6 +45,28 @@ def test_incomplete_session_dropped():
     df = make_frame(day)
     assert build_sessions(df, scale="points") == []
     assert audit_sessions(df, scale="points") == {"dates_seen": 1, "sessions_complete": 0}
+
+
+def test_missing_opening_bar_dropped():
+    day = make_day("2024-01-02", width=80, mode="up")
+    day = day.drop(day.index[4])  # 09:50 bar
+    assert build_sessions(make_frame(day), scale="points") == []
+
+
+def test_execution_bars_match_paper_resolution():
+    df = make_frame(make_day("2024-01-02", width=80, mode="up"))
+    sess = build_sessions(df, scale="points")[0]
+    eb = execution_bars(sess.bars)
+    assert len(eb) == 36 + 12 + 1  # 5m to 12:55, 15m to 15:45, 1h 16:00-17:00
+    assert eb.index[0].strftime("%H:%M") == "10:00"
+    assert eb.index[35].strftime("%H:%M") == "12:55"
+    assert eb.index[36].strftime("%H:%M") == "13:00"
+    assert eb.index[-2].strftime("%H:%M") == "15:45"
+    assert eb.index[-1].strftime("%H:%M") == "16:00"
+    hour = sess.bars[(sess.bars.index.hour == 16)]
+    assert eb.iloc[-1]["high"] == pytest.approx(hour["high"].max())
+    assert eb.iloc[-1]["low"] == pytest.approx(hour["low"].min())
+    assert eb.iloc[-1]["close"] == pytest.approx(hour.iloc[-1]["close"])
 
 
 def test_opening_range_high_low():

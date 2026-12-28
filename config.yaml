@@ -20,7 +20,7 @@ regimes:                       # width bands in points (percent scale at 22000 i
   R5: {min_width: 200, max_width: 250, rule: follow_1100, stop_pts: 250, target_pts: 300, lock_at_pts: 150, lock_to_pts: 50, out: "16:00"}
   R6: {min_width: 250, max_width: 275, rule: stand_aside}
   R7: {min_width: 275, max_width: 300, rule: hour_check, target_pts: 350, min_stop_pts: 10, be_at_pts: 100, out: "16:00"}
-  R8: {min_width: 300, max_width: 500, rule: fade_then_flip, fade_stop_pts: 350, follow_stop_pts: 150, target_pts: 450, be_at_pts: 200, out_fade: "16:00", out_follow: "17:00"}
+  R8: {min_width: 300, max_width: 500, rule: fade_then_flip, fade_stop_pts: 350, follow_stop_pts: 150, target_pts: 450, be_at_pts: 200, flip_lock_at_pts: 200, flip_lock_to_pts: 100, out_fade: "16:00", out_follow: "17:00"}
   R9: {min_width: 500, rule: stand_aside}
 
 scale:
@@ -38,6 +38,7 @@ backtest:
 validation:
   mirror_draws: 2000
   seed: 0
+  reshuffle_draws: 10000
   walk_forward:
     in_sample_years: 2.0       # generic WF windows; paper holdouts scored separately
     out_of_sample_years: 1.0

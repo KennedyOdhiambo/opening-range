@@ -13,6 +13,7 @@ scaled points via multiplier / k.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import time
 
 import pandas as pd
 
@@ -49,7 +50,6 @@ class EngineParams:
     contract_multiplier: float = 20.0  # $ per point
     capital_per_contract: float = 50000.0
     reference_price: float = 22000.0
-    mimic_notional: bool = False  # True: $ P&L = scaled points x multiplier (no /k)
 
     @classmethod
     def from_config(cls) -> EngineParams:
@@ -95,11 +95,24 @@ def _between(level: float, a: float, b: float) -> bool:
     return min(a, b) <= level <= max(a, b)
 
 
-def _scan_exit(sess: Session, st: dict) -> dict:
-    """Scan bars for exits. st keys: direction, entry_price, start_idx,
-    stop_price, target_price, be_at_pts, lock_at_pts, lock_to_pts, out_ts,
-    flip (bool), flip_check_ts, break_direction, follow_* (flip leg params)."""
-    bars = sess.bars
+def _bar_end(ts: pd.Timestamp) -> pd.Timestamp:
+    """End timestamp of an execution bar (5m -> 13:00, 15m -> 16:00, 1h -> 17:00)."""
+    t = ts.time()
+    if t < time(13, 0):
+        return ts + pd.Timedelta(minutes=5)
+    if t < time(16, 0):
+        return ts + pd.Timedelta(minutes=15)
+    return ts + pd.Timedelta(hours=1)
+
+
+def _scan_exit(sess: Session, st: dict, bars: pd.DataFrame | None = None) -> dict:
+    """Scan execution bars for exits.
+
+    st keys: direction, entry_price, start_idx, stop_price, target_price,
+    be_at_pts, lock_at_pts, lock_to_pts, out_ts, flip, flip_check_ts,
+    break_direction, follow_* (flip leg params).
+    """
+    bars = sess.exec_bars if bars is None else bars
     d = st["direction"]
     entry = st["entry_price"]
     stop = st["stop_price"]
@@ -107,6 +120,7 @@ def _scan_exit(sess: Session, st: dict) -> dict:
     be_applied = False
     lock_applied = False
     flip_checked = False
+    stop_label = "stop"
     idxs = [i for i in range(st["start_idx"], len(bars)) if bars.index[i] < st["out_ts"]]
     for i in idxs:
         bar = bars.iloc[i]
@@ -121,7 +135,7 @@ def _scan_exit(sess: Session, st: dict) -> dict:
                 guard += 1
                 events = []
                 if stop is not None and _between(stop, cur, b):
-                    events.append((abs(stop - cur), "stop", stop))
+                    events.append((abs(stop - cur), stop_label, stop))
                 if target is not None and _between(target, cur, b):
                     events.append((abs(target - cur), "target", target))
                 if st.get("be_at_pts") and not be_applied:
@@ -138,11 +152,13 @@ def _scan_exit(sess: Session, st: dict) -> dict:
                 _dist, kind, lvl = events[0]
                 if kind == "be":
                     stop = entry
+                    stop_label = "breakeven"
                     be_applied = True
                     cur = lvl
                     continue
                 if kind == "lock":
                     stop = entry + d * st["lock_to_pts"]
+                    stop_label = "lock"
                     lock_applied = True
                     cur = lvl
                     continue
@@ -152,11 +168,11 @@ def _scan_exit(sess: Session, st: dict) -> dict:
                     "exit_reason": kind,
                     "flipped": False,
                 }
-        # R8 flip check at the hour close ending this bar
+        # R8 flip check at the clock-hour close ending this bar
         if (
             st.get("flip")
             and not flip_checked
-            and bars.index[i] + pd.Timedelta(minutes=5) == st["flip_check_ts"]
+            and _bar_end(bars.index[i]) == st["flip_check_ts"]
         ):
             flip_checked = True
             close_px = float(bar["close"])
@@ -171,7 +187,7 @@ def _scan_exit(sess: Session, st: dict) -> dict:
                     "flip_entry_price": close_px,
                     "flip_entry_idx": i + 1,
                 }
-    # time exit: close of last bar starting before out_ts
+    # time exit: close of the last execution bar starting before out_ts
     if idxs:
         last = bars.iloc[idxs[-1]]
         return {
@@ -183,17 +199,15 @@ def _scan_exit(sess: Session, st: dict) -> dict:
     return {"exit_price": entry, "exit_ts": st["out_ts"], "exit_reason": "time", "flipped": False}
 
 
-def _resolve_entry(sess: Session, spec: dict):
+def _resolve_entry(sess: Session, spec: dict, bars: pd.DataFrame):
     """Returns (entry_ts, entry_price, direction, entry_idx, intrabar) or None."""
-    bars = sess.bars
     kind = spec["entry_kind"]
     if kind == "close":
-        ts = spec["entry_ts"]
-        start = ts - pd.Timedelta(minutes=5)
-        loc = bars.index.get_loc(start) if start in bars.index else None
-        if loc is None:
+        ts = pd.Timestamp(spec["entry_ts"])
+        pos = int(bars.index.searchsorted(ts))
+        if pos >= len(bars) or bars.index[pos] != ts:
             return None
-        return ts, float(spec["entry_price"]), int(spec["direction"]), int(loc), False
+        return ts, float(spec["entry_price"]), int(spec["direction"]), pos, False
     if kind == "limit":
         px, d = float(spec["entry_price"]), int(spec["direction"])
         for i in range(len(bars)):
@@ -233,8 +247,11 @@ def _stop_price(spec: dict, direction: int, entry: float, sess: Session) -> floa
     return entry - direction * float(spec["stop_pts"])
 
 
-def _simulate_spec(sess: Session, spec: dict, params: EngineParams) -> list[dict]:
-    resolved = _resolve_entry(sess, spec)
+def _simulate_spec(
+    sess: Session, spec: dict, params: EngineParams, bars: pd.DataFrame | None = None
+) -> list[dict]:
+    bars = sess.exec_bars if bars is None else bars
+    resolved = _resolve_entry(sess, spec, bars)
     if resolved is None:
         return []
     entry_ts, entry_px, d, entry_idx, intrabar = resolved
@@ -242,7 +259,7 @@ def _simulate_spec(sess: Session, spec: dict, params: EngineParams) -> list[dict
     st = {
         "direction": d,
         "entry_price": entry_px,
-        "start_idx": entry_idx + (0 if intrabar else 1),
+        "start_idx": entry_idx,
         "entry_intrabar": intrabar,
         "stop_price": _stop_price(spec, d, entry_px, sess),
         "target_price": float(target) if target is not None else None,
@@ -257,7 +274,7 @@ def _simulate_spec(sess: Session, spec: dict, params: EngineParams) -> list[dict
     legs = []
     cur_spec, cur_st, cur_entry_ts = spec, st, entry_ts
     while True:
-        res = _scan_exit(sess, cur_st)
+        res = _scan_exit(sess, cur_st, bars)
         legs.append((cur_spec, cur_entry_ts, cur_st, res))
         if not res.get("flipped"):
             break
@@ -291,9 +308,7 @@ def _trade_record(
     d = int(st["direction"])
     entry_scaled = float(st["entry_price"])
     exit_scaled = float(res["exit_price"])
-    gross_usd = d * (exit_scaled - entry_scaled) * params.contract_multiplier
-    if not params.mimic_notional:
-        gross_usd = gross_usd / sess.k
+    gross_usd = d * (exit_scaled - entry_scaled) * params.contract_multiplier / sess.k
     costs = params.costs_usd(sess.open_actual)
     net = gross_usd - costs
     return {
@@ -329,11 +344,11 @@ def run_backtest(
             specs = plain_breakout_spec(sess)
         else:
             eff = mapping.get(assigned, assigned) if mapping else assigned
-            specs = session_specs(sess, assigned, eff)
+            specs = session_specs(sess, assigned, eff) if eff is not None else []
         busy_until = None
         day_net = 0.0
         for spec in specs:
-            legs = _simulate_spec(sess, spec, params)
+            legs = _simulate_spec(sess, spec, params, sess.exec_bars)
             for leg_spec, entry_ts, st, res in legs:
                 if busy_until is not None and pd.Timestamp(entry_ts) < busy_until:
                     continue

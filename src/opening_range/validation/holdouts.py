@@ -1,8 +1,9 @@
 """Era/holdout scoring with the paper's pre-set criteria.
 
 PASS = profitable after slippage with profit factor (after slippage) >= 1.2
-WEAK PASS = profitable after fees only
+WEAK PASS = profitable after fees but not after slippage
 FAIL = unprofitable after fees
+UNCLASSIFIED = profitable after slippage with PF < 1.2 (fits none of the paper's bands)
 All returns as % of capital per contract.
 """
 
@@ -39,9 +40,8 @@ def score_window(
         sharpe = float(daily.mean() / daily.std(ddof=1) * np.sqrt(252))
     else:
         sharpe = 0.0
-    equity = daily.cumsum()
-    peak = equity.cummax()
-    max_dd = float((peak - equity).max()) if len(equity) else 0.0
+    equity = np.concatenate(([0.0], daily.cumsum().to_numpy(dtype=float)))
+    max_dd = float((np.maximum.accumulate(equity) - equity).max()) if len(daily) else 0.0
     leg_net = (
         trades.loc[
             (trades["session_date"] >= s) & (trades["session_date"] <= e), "net_usd"

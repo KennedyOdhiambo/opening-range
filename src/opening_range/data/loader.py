@@ -1,7 +1,6 @@
-"""OHLC loading from the local parquet cache. No network, no TV code in the pipeline.
+"""OHLC loading from the local parquet cache. No network in the pipeline.
 
-Bars are dropped into ``data/cache/<PAIR>_<GRANULARITY>.parquet`` once (see
-``scripts/pull_tv.py`` for the one-off TV pull) and every run reads them from
+Bars live at ``data/cache/<PAIR>_<GRANULARITY>.parquet``; every run reads from
 disk.
 """
 
@@ -42,9 +41,6 @@ def load_ohlc(
         out = out[out.index <= _as_utc(end)]
     return out
 
-
-# Back-compat alias for older notebook cells.
-load_local_ohlc = load_ohlc
 
 
 def _read_cache(path: Path) -> pd.DataFrame:

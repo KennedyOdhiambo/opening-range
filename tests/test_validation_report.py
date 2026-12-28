@@ -12,7 +12,11 @@ from opening_range.data.sessions import build_sessions
 from opening_range.report.metrics import metrics_table, regime_table
 from opening_range.validation.holdouts import score_window, verdict
 from opening_range.validation.mirror import mirror_test
-from opening_range.validation.significance import deflated_sharpe, sharpe_ratio
+from opening_range.validation.significance import (
+    deflated_sharpe,
+    sharpe_confidence_interval,
+    sharpe_ratio,
+)
 
 FEES = EngineParams(slippage_scenario="fees_only")
 
@@ -59,6 +63,7 @@ def test_holdout_scoring_and_verdicts():
     assert verdict(-1, -2, 0.5) == "FAIL"
     assert verdict(5, -1, 0.9) == "WEAK PASS"
     assert verdict(5, 2, 1.3) == "PASS"
+    assert verdict(5, 2, 1.1) == "UNCLASSIFIED"
 
 
 def test_mirror_test_runs():
@@ -76,3 +81,22 @@ def test_significance_known_series():
     assert sr > 0
     _, psr = deflated_sharpe(r, n_trials=10)
     assert 0.0 <= psr <= 1.0
+
+
+def test_sharpe_ci_is_annualized_not_tiny():
+    rng = np.random.default_rng(1)
+    r = pd.Series(rng.normal(0.001, 0.01, 1000))
+    sr, lo, hi = sharpe_confidence_interval(r)
+    assert lo < sr < hi
+    # ~0.7 annualized SE on 1000 days, not the ~0.03 you get from annualized SR / sqrt(T)
+    assert hi - lo > 0.5
+
+
+def test_deflated_sharpe_falls_with_trials():
+    rng = np.random.default_rng(2)
+    r = pd.Series(rng.normal(0.001, 0.01, 1000))
+    _, p1 = deflated_sharpe(r, n_trials=1)
+    _, p10 = deflated_sharpe(r, n_trials=10)
+    _, p100 = deflated_sharpe(r, n_trials=100)
+    assert p1 >= p10 >= p100
+    assert 0.0 <= p100 <= 1.0

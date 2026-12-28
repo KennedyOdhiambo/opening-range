@@ -68,7 +68,9 @@ def _spec(sess, regime, leg, **kw) -> dict:
         "flip_check_ts": None,
         "follow_stop_pts": None,
         "follow_target_pts": None,
-        "flip_be_at_pts": None,
+        "flip_lock_at_pts": None,
+        "flip_lock_to_pts": None,
+        "flip_out_ts": None,
     }
     base.update(kw)
     return base
@@ -277,13 +279,11 @@ def _r8(sess: Session, regime: str) -> list[dict]:
             flip_check_ts=(chk[0] if chk else None),
             follow_stop_pts=float(cfg.get("follow_stop_pts", 150)),
             follow_target_pts=float(cfg.get("target_pts", 450)),
-            flip_be_at_pts=float(cfg.get("flip_lock_at_pts", 200)),
+            flip_lock_at_pts=float(cfg.get("flip_lock_at_pts", 200)),
+            flip_lock_to_pts=float(cfg.get("flip_lock_to_pts", 100)),
+            flip_out_ts=sess.at(str(cfg.get("out_follow", "17:00"))),
+            break_direction=d,
         )
-        # follow-leg lock: at +200 stop to entry+100 (direction applied by engine via lock fields)
-        spec["flip_lock_at_pts"] = 200.0
-        spec["flip_lock_to_pts"] = 100.0
-        spec["flip_out_ts"] = sess.at(str(cfg.get("out_follow", "17:00")))
-        spec["break_direction"] = d
         return [spec]
     # no 15-min break by 13:00: follow first hourly close outside (by 15:00)
     for ts, px in hours.items():
@@ -302,8 +302,8 @@ def _r8(sess: Session, regime: str) -> list[dict]:
                     direction=d,
                     stop_price=float(px) - d * float(cfg.get("follow_stop_pts", 150)),
                     target_price=float(px) + d * float(cfg.get("target_pts", 450)),
-                    lock_at_pts=200.0,
-                    lock_to_pts=100.0,
+                    lock_at_pts=float(cfg.get("flip_lock_at_pts", 200)),
+                    lock_to_pts=float(cfg.get("flip_lock_to_pts", 100)),
                     out_ts=sess.at(str(cfg.get("out_follow", "17:00"))),
                 )
             ]
