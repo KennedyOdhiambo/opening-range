@@ -142,8 +142,8 @@ All numbers live in `config.yaml`, grouped by domain:
   price 22,000.
 - `backtest`: fees per trade ($15), slippage scenario
   (`fees_only | flat50 | price_scaled`), price-scaled formula parameters,
-  contract multiplier ($20/pt), capital base per contract ($50,000),
-  intrabar path mode.
+  contract multiplier ($20/pt), percent-reporting capital base ($50,000),
+  live account starting capital ($10,000, fixed 1 contract), intrabar path mode.
 - `validation`: walk-forward window lengths, deflated-Sharpe trial count,
   mirror-draw count and seed, holdout criteria, band-shift values.
 - `report`: output directory, figure size.
