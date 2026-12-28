@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import string
 import time
@@ -79,7 +80,17 @@ class ChartSession:
         self.cs = _session("cs_")
 
     def connect(self) -> None:
-        self.ws = create_connection(WS_URL, headers=WS_HEADERS, timeout=self.timeout)
+        headers = WS_HEADERS
+        sid = os.environ.get("TRADINGVIEW_SESSION_ID")
+        sign = os.environ.get("TRADINGVIEW_SESSION_ID_SIGN")
+        if sid:
+            hdrs = json.loads(WS_HEADERS)
+            cookie = f"sessionid={sid}"
+            if sign:
+                cookie += f"; sessionid_sign={sign}"
+            hdrs["Cookie"] = cookie
+            headers = json.dumps(hdrs)
+        self.ws = create_connection(WS_URL, headers=headers, timeout=self.timeout)
 
     def close(self) -> None:
         try:
@@ -94,7 +105,10 @@ class ChartSession:
         self.ws.send(_frame(func, params))
 
     def open_series(self, symbol: str, interval: str, n_bars: int = CHUNK) -> None:
-        self._send("set_auth_token", ["unauthorized_user_token"])
+        # TV_AUTH_TOKEN is the websocket auth token from browser traffic;
+        # the sessionid cookie alone is not a valid auth token.
+        token = os.environ.get("TV_AUTH_TOKEN", "unauthorized_user_token")
+        self._send("set_auth_token", [token])
         self._send("chart_create_session", [self.cs, ""])
         self._send(
             "resolve_symbol",

@@ -74,6 +74,26 @@ def load_ohlc(
     return out
 
 
+def load_local_ohlc(
+    pair: str,
+    granularity: str = "M5",
+    cache_dir: Path | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> pd.DataFrame:
+    """Load OHLC from the local parquet cache only — no network."""
+    cache_dir = cache_dir or Path(get_config().get("data.cache_dir", "data/cache"))
+    path = cache_path(cache_dir, pair, granularity)
+    if not path.exists():
+        raise FileNotFoundError(f"No local data at {path}; run the one-time download first")
+    out = validate_ohlc(_read_cache(path))
+    if start is not None:
+        out = out[out.index >= _as_utc(start)]
+    if end is not None:
+        out = out[out.index <= _as_utc(end)]
+    return out
+
+
 def fetch_tradingview(
     pair: str,
     granularity: str,

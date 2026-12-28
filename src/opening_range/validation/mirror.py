@@ -10,7 +10,6 @@ net $ P&L reaches the model's total.
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
 from opening_range.backtest.engine import (
     EngineParams,

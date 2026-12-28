@@ -49,6 +49,8 @@ class EngineParams:
     contract_multiplier: float = 20.0  # $ per point
     capital_per_contract: float = 50000.0
     reference_price: float = 22000.0
+    mimic_notional: bool = False  # True: $ P&L = scaled points x multiplier (no /k);
+    # used for QQQ-as-NQ mimic where position is notional-matched at session open
 
     @classmethod
     def from_config(cls) -> EngineParams:
@@ -290,7 +292,9 @@ def _trade_record(
     d = int(st["direction"])
     entry_scaled = float(st["entry_price"])
     exit_scaled = float(res["exit_price"])
-    gross_usd = d * (exit_scaled - entry_scaled) * params.contract_multiplier / sess.k
+    gross_usd = d * (exit_scaled - entry_scaled) * params.contract_multiplier
+    if not params.mimic_notional:
+        gross_usd = gross_usd / sess.k
     costs = params.costs_usd(sess.open_actual)
     net = gross_usd - costs
     return {

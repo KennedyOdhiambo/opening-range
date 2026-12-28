@@ -91,9 +91,9 @@ def audit_sessions(df: pd.DataFrame, scale: str = "percent") -> dict:
     if df.empty:
         return {"dates_seen": 0, "sessions_complete": 0}
     et = df.tz_convert(et_zone())
-    dates = et.index.date.unique()
+    dates = set(et.index.date)
     kept = build_sessions(df, scale=scale)
-    return {"dates_seen": int(len(dates)), "sessions_complete": len(kept)}
+    return {"dates_seen": len(dates), "sessions_complete": len(kept)}
 
 
 def bucket_closes(bars: pd.DataFrame, minutes: int) -> pd.Series:
