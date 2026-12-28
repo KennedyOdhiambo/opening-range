@@ -9,7 +9,7 @@ Returns are reported in % of $50,000 capital per contract, $ alongside.
 ## Pipeline
 
 ```
-local parquet (data/cache/NQ_M5.parquet, QQQ_M5.parquet)
+local parquet (data/cache/NQ_M5.parquet)
   -> ET sessions (completeness filter, opening range)
   -> regime R1-R9 (points or percent scale)
   -> rule specs (close / stop / limit / OCO entries, stops, targets, management)
@@ -20,10 +20,8 @@ local parquet (data/cache/NQ_M5.parquet, QQQ_M5.parquet)
 Data is downloaded once (authenticated TradingView websocket, token via
 `TV_AUTH_TOKEN` env var) into `data/cache/*.parquet`; all runs after that load
 the local file only (`load_local_ohlc`). Downloaded windows currently held:
-NQ futures 5,352 bars (29 Nov–28 Dec 2026) and QQQ 5,232 bars
-(21 Sep–24 Dec 2026) — TV caps intraday history at ~5,000 bars per load.
-QQQ is the closest reliably downloadable mimic; the notebook sizes it
-notional-matched (`mimic_notional`) so % results are futures-equivalent.
+NQ futures 5,352 bars (29 Nov–28 Dec 2026) — TV caps intraday history
+at ~5,000 bars per load.
 
 ## Run
 

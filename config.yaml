@@ -10,7 +10,6 @@ data:
     symbols:                   # pair -> [tv_symbol, exchange]
       NQ: [NQ1!, CME_MINI]
       ES: [ES1!, CME_MINI]
-      QQQ: [QQQ, NASDAQ]
 
 session:
   timezone: America/New_York

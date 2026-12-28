@@ -49,8 +49,7 @@ class EngineParams:
     contract_multiplier: float = 20.0  # $ per point
     capital_per_contract: float = 50000.0
     reference_price: float = 22000.0
-    mimic_notional: bool = False  # True: $ P&L = scaled points x multiplier (no /k);
-    # used for QQQ-as-NQ mimic where position is notional-matched at session open
+    mimic_notional: bool = False  # True: $ P&L = scaled points x multiplier (no /k)
 
     @classmethod
     def from_config(cls) -> EngineParams:
