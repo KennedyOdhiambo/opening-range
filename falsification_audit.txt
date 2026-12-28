@@ -1,0 +1,128 @@
+=== HEADLINE: points + price_scaled, 1 MNQ, $10k, 2012-25 ===
+trades=2812 net=$25,478 ret=254.8% avg/trade=$9.06 avg cost=$3.52
+
+=== YEARLY DEPENDENCE ===
+2012       0.0
+2013    -794.0
+2014    -586.0
+2015    -435.0
+2016     -30.0
+2017    -473.0
+2018     606.0
+2019     172.0
+2020      81.0
+2021    4644.0
+2022    8495.0
+2023    3227.0
+2024    6104.0
+2025    4466.0
+positive years: 8/14
+2012-20 net=$-1,458; 2021-25 net=$26,936
+exclude [2022]: net=$16,984 (169.8%) positive=7/13
+exclude [2022, 2024]: net=$10,879 (108.8%) positive=6/12
+exclude [2021, 2022, 2023, 2024, 2025]: net=$-1,458 (-14.6%) positive=3/9
+
+=== MONTHLY CONCENTRATION ===
+top 1 months: $2,422 (9.5% of net), net ex=$23,057
+top 3 months: $6,371 (25.0% of net), net ex=$19,107
+top 5 months: $9,450 (37.1% of net), net ex=$16,028
+top10 months: $16,344 (64.1% of net), net ex=$9,134
+top20 months: $25,330 (99.4% of net), net ex=$149
+top 5 months: {'2022-04': 2422, '2025-11': 2353, '2022-07': 1597, '2022-03': 1553, '2024-04': 1526}
+
+=== DAILY / TRADE TAIL CONCENTRATION ===
+ex-top 1 days: $23,436 | ex-top 1 trades: $23,436
+ex-top 5 days: $20,063 | ex-top 5 trades: $19,908
+ex-top10 days: $16,804 | ex-top10 trades: $16,649
+ex-top20 days: $11,308 | ex-top20 trades: $11,153
+ex-top50 days: $-3,444 | ex-top50 trades: $-3,599
+top1% days share=82.8%
+top5% trades share=228.7%; ex-top5% trades net=$-32,799
+median trade=$-4.86 mean=$9.06 skew=2.63
+top 10 trades:
+session_date assigned_regime direction  entry_price  exit_price exit_reason     net_usd
+  2025-11-20              R2     short     25162.75    24138.25        time 2041.770114
+  2024-08-01              R4     short     19505.00    18967.75        time 1068.562500
+  2022-02-24              R8      long     13453.50    13903.50      target  895.528693
+  2022-04-26              R4     short     13253.00    12815.50        time  870.444716
+  2024-09-03              R3     short     19331.00    18981.00      target  694.073182
+  2025-03-10              R3     short     19744.25    19394.25      target  693.981591
+  2025-03-03              R7     short     20747.75    20397.75      target  693.714659
+  2024-03-08              R2     short     18380.50    18040.50        time  674.336818
+  2021-12-21              R2      long     15670.75    15973.00        time  599.417670
+  2022-04-22              R3     short     13616.25    13315.50        time  596.880568
+
+=== REGIME DEPENDENCE ===
+                 count      sum  mean  share_pct
+assigned_regime                                 
+R1                2581  10988.6   4.3       43.1
+R2                  98   7388.2  75.4       29.0
+R3                  42   3252.5  77.4       12.8
+R4                  47   2154.7  45.8        8.5
+R5                  22   1054.9  48.0        4.1
+R7                   8    757.5  94.7        3.0
+R8                  14   -118.2  -8.4       -0.5
+exclude R1: net=$14,490 trades=231
+exclude R2: net=$18,090 trades=2714
+exclude R3: net=$22,226 trades=2770
+exclude R4: net=$23,324 trades=2765
+exclude R5: net=$24,423 trades=2790
+exclude R6: net=$25,478 trades=2812
+exclude R7: net=$24,721 trades=2804
+exclude R8: net=$25,596 trades=2798
+exclude R9: net=$25,478 trades=2812
+
+=== COST STRESS (extra $/trade) ===
++$0/trade -> net=$25,478 (254.8%)
++$1/trade -> net=$22,666 (226.7%)
++$2/trade -> net=$19,854 (198.5%)
++$3/trade -> net=$17,042 (170.4%)
++$5/trade -> net=$11,418 (114.2%)
++$7/trade -> net=$5,794 (57.9%)
++$9/trade -> net=$170 (1.7%)
+breakeven extra=$9.06/trade (4.53 NQ pts, 18.1 MNQ ticks)
+
+=== ROLLING 3-YEAR ===
+2012-2014: $-1,380
+2013-2015: $-1,814
+2014-2016: $-1,050
+2015-2017: $-937
+2016-2018: $103
+2017-2019: $305
+2018-2020: $859
+2019-2021: $4,898
+2020-2022: $13,220
+2021-2023: $16,365
+2022-2024: $17,825
+2023-2025: $13,797
+
+=== BAND-EDGE SHIFT ===
+ shift  trades  net_usd  sessions_changed  retained_pct
+   -25    2585  10028.8               731          39.4
+   -10    2742  22181.0               245          87.1
+     0    2812  25478.2                 0         100.0
+    10    2885  17988.9               215          70.6
+    25    2979  14907.8               485          58.5
+
+=== WALK-FORWARD (2014-25) ===
+walk-forward net=$20,487 trades=2228 positive=6/12
+WF yearly: {2014: -336, 2015: 0, 2016: -850, 2017: -317, 2018: -402, 2019: -167, 2020: 2683, 2021: 4455, 2022: 8926, 2023: 4203, 2024: 1672, 2025: 619}
+frozen net=$26,272 trades=2351 positive=8/12
+frozen yearly: {2014: -586, 2015: -435, 2016: -30, 2017: -473, 2018: 606, 2019: 172, 2020: 81, 2021: 4644, 2022: 8495, 2023: 3227, 2024: 6104, 2025: 4466}
+
+=== BOOTSTRAP (2000 draws) ===
+block= 1  net 5/50/95% [13787. 25029. 37627.]  P(net>0)=1.000  Sharpe 5/50/95% [0.54 0.96 1.39]  DD med/95% 3234/5402  ruin=0.0000
+block= 5  net 5/50/95% [14501. 25363. 37099.]  P(net>0)=1.000  Sharpe 5/50/95% [0.57 0.96 1.37]  DD med/95% 2997/4943  ruin=0.0000
+block=20  net 5/50/95% [14077. 25226. 37295.]  P(net>0)=1.000  Sharpe 5/50/95% [0.56 0.96 1.36]  DD med/95% 2858/4707  ruin=0.0000
+block=60  net 5/50/95% [12549. 24137. 36608.]  P(net>0)=1.000  Sharpe 5/50/95% [0.53 0.95 1.33]  DD med/95% 2642/4251  ruin=0.0000
+year bootstrap net 5/50/95% [ 8631. 25047. 44433.] P(net>0)=0.997
+
+=== SIGNIFICANCE ===
+DSR @     1 trials = 0.9999
+DSR @    10 trials = 0.9887
+DSR @    25 trials = 0.9683
+DSR @    89 trials = 0.9137
+DSR @   100 trials = 0.9070
+DSR @   130 trials = 0.8910
+DSR @  1000 trials = 0.7251
+DSR @ 10000 trials = 0.4970
