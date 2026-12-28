@@ -52,18 +52,32 @@ class EngineParams:
     reference_price: float = 22000.0
 
     @classmethod
-    def from_config(cls) -> EngineParams:
-        bt = get_config().section("backtest")
-        return cls(
-            fees_per_trade=float(bt.get("fees_per_trade", 15.0)),
-            slippage_scenario=str(bt.get("slippage", "flat50")),
-            slippage_flat=float(bt.get("slippage_flat", 50.0)),
-            slippage_scaled_base=float(bt.get("slippage_scaled_base", 50.0)),
-            slippage_scaled_floor=float(bt.get("slippage_scaled_floor", 10.0)),
-            contract_multiplier=float(bt.get("contract_multiplier", 20.0)),
-            capital_per_contract=float(bt.get("capital_per_contract", 50000.0)),
-            reference_price=float(get_config().get("scale.reference_price", 22000)),
-        )
+    def from_config(cls, profile: str | None = None) -> EngineParams:
+        """Load base backtest settings, optionally overlaying an instrument profile.
+
+        ``profile="MNQ"`` gives the Micro E-mini profile ($2/point, 0.1x costs);
+        default/None uses the NQ (full E-mini) base settings.
+        """
+        cfg = get_config()
+        bt = cfg.section("backtest")
+        vals = {
+            "fees_per_trade": float(bt.get("fees_per_trade", 15.0)),
+            "slippage_scenario": str(bt.get("slippage", "flat50")),
+            "slippage_flat": float(bt.get("slippage_flat", 50.0)),
+            "slippage_scaled_base": float(bt.get("slippage_scaled_base", 50.0)),
+            "slippage_scaled_floor": float(bt.get("slippage_scaled_floor", 10.0)),
+            "contract_multiplier": float(bt.get("contract_multiplier", 20.0)),
+            "capital_per_contract": float(bt.get("capital_per_contract", 50000.0)),
+            "reference_price": float(cfg.get("scale.reference_price", 22000)),
+        }
+        if profile is not None:
+            profiles = bt.get("profiles", {})
+            if profile not in profiles:
+                raise ValueError(f"Unknown backtest profile: {profile}")
+            for key, value in profiles[profile].items():
+                if key in vals:
+                    vals[key] = float(value)
+        return cls(**vals)
 
     def costs_usd(self, open_actual: float) -> float:
         slip = 0.0

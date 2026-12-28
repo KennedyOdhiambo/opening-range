@@ -35,13 +35,14 @@ def band_edge_sweep(
     sessions: list[Session],
     shifts: tuple[float, ...] = DEFAULT_SHIFTS,
     scenario: str = "flat50",
+    profile: str | None = None,
 ) -> pd.DataFrame:
     """Run the model with all band edges shifted; report retained profit."""
     baseline_assignments = [assign_regime(s.width) for s in sessions]
     baseline_net = None
     rows = []
     for shift in shifts:
-        params = EngineParams.from_config()
+        params = EngineParams.from_config(profile=profile)
         params.slippage_scenario = scenario
         with shifted_band_edges(shift):
             res = run_backtest(sessions, params=params)

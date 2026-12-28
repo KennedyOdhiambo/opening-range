@@ -95,18 +95,19 @@ def walk_forward_assignment(
     start_year: int = 2014,
     end_year: int = 2025,
     trade_params: EngineParams | None = None,
+    profile: str | None = None,
 ) -> WalkForwardResult:
     """Select rules yearly by after-fee prior-two-year result, trade next year.
 
     Selection is always after fees only (paper §7.7); ``trade_params`` controls
     the cost scenario used to score the out-of-sample year (default config).
     """
-    select_params = EngineParams.from_config()
+    select_params = EngineParams.from_config(profile=profile)
     select_params.slippage_scenario = "fees_only"
     assignments: dict[int, dict[str, str | None]] = {}
     for year in range(start_year, end_year + 1):
         assignments[year] = select_rules(sessions, year, select_params)
     trade_sessions = [s for s in sessions if start_year <= s.date.year <= end_year]
-    params = trade_params or EngineParams.from_config()
+    params = trade_params or EngineParams.from_config(profile=profile)
     result = apply_assignments(trade_sessions, assignments, params)
     return WalkForwardResult(result.trades_df, result.daily_pnl, assignments)

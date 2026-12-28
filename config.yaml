@@ -35,6 +35,19 @@ backtest:
   contract_multiplier: 20.0    # $ per index point (1 NQ)
   capital_per_contract: 50000.0  # paper % reporting denominator
   starting_capital: 10000.0      # live account simulation (fixed 1 contract)
+  profiles:                      # per-instrument overrides (NQ = full E-mini, MNQ = Micro E-mini)
+    NQ:
+      fees_per_trade: 15.0
+      slippage_flat: 50.0
+      slippage_scaled_base: 50.0
+      slippage_scaled_floor: 10.0
+      contract_multiplier: 20.0
+    MNQ:                         # 0.1x NQ: $2/point; costs scaled 0.1x (paper fee $1.50, slip floor $1 / base $5)
+      fees_per_trade: 1.5
+      slippage_flat: 5.0
+      slippage_scaled_base: 5.0
+      slippage_scaled_floor: 1.0
+      contract_multiplier: 2.0
 
 validation:
   mirror_draws: 2000

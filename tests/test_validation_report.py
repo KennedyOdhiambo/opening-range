@@ -38,6 +38,18 @@ def test_config_has_all_regimes():
     assert cfg.get("backtest.capital_per_contract") == 50000.0
 
 
+def test_mnq_profile_is_0_1x_nq():
+    nq = EngineParams.from_config("NQ")
+    mnq = EngineParams.from_config("MNQ")
+    assert mnq.contract_multiplier == pytest.approx(nq.contract_multiplier * 0.1)
+    assert mnq.fees_per_trade == pytest.approx(nq.fees_per_trade * 0.1)
+    assert mnq.slippage_flat == pytest.approx(nq.slippage_flat * 0.1)
+    assert mnq.slippage_scaled_base == pytest.approx(nq.slippage_scaled_base * 0.1)
+    assert mnq.slippage_scaled_floor == pytest.approx(nq.slippage_scaled_floor * 0.1)
+    mnq.slippage_scenario = nq.slippage_scenario = "price_scaled"
+    assert mnq.costs_usd(22000.0) * 10 == pytest.approx(nq.costs_usd(22000.0))
+
+
 def test_schema_rejects_duplicates():
     df = make_frame(make_day("2024-01-02", width=80, mode="up"))
     dup = pd.concat([df, df.iloc[:1]])
