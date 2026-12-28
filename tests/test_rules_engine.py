@@ -77,6 +77,16 @@ def test_r8_fade_then_flip():
     assert res.trades_df.iloc[0]["exit_reason"] == "flip"
 
 
+def test_lock_stop_exits_once_at_locked_level():
+    sess, res = _run(make_day("2024-01-02", width=120, mode="lock_r2"))
+    assert assign_regime(sess.width) == "R2"
+    t = res.trades_df.iloc[0]
+    assert t["direction"] == "short"
+    assert t["exit_reason"] == "lock"
+    # short from base, locked stop = entry - lock_to (50) -> +50 pts = +$1000 - fees
+    assert t["net_usd"] == pytest.approx(50 * 20 - 15)
+
+
 def test_stand_aside_bands():
     for width, regime in [(260, "R6"), (600, "R9")]:
         sess, res = _run(make_day("2024-01-02", width=width, mode="up"))

@@ -25,6 +25,16 @@ def make_day(
         closes[17] = base
         for i in range(18, 90):
             closes[i] = base - (i - 17) * 10
+    elif mode == "lock_r2":
+        for i in range(6, 17):
+            closes[i] = base + width + 40
+        closes[17] = base
+        for i in range(18, 22):
+            closes[i] = base - (i - 17) * 50  # down to -200, triggers lock at -150
+        for i in range(22, 30):
+            closes[i] = base - 200 + (i - 21) * 35  # rebound through lock stop -50
+        for i in range(30, 90):
+            closes[i] = base + 20
     elif mode == "retest_r3":
         edge = base + width / 2
         for i in range(6, 12):

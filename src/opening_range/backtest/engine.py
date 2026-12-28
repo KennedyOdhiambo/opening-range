@@ -120,7 +120,7 @@ def _scan_exit(sess: Session, st: dict, bars: pd.DataFrame | None = None) -> dic
     be_applied = False
     lock_applied = False
     flip_checked = False
-    stop_label = "stop"
+    stop_reason = "stop"
     idxs = [i for i in range(st["start_idx"], len(bars)) if bars.index[i] < st["out_ts"]]
     for i in idxs:
         bar = bars.iloc[i]
@@ -135,7 +135,7 @@ def _scan_exit(sess: Session, st: dict, bars: pd.DataFrame | None = None) -> dic
                 guard += 1
                 events = []
                 if stop is not None and _between(stop, cur, b):
-                    events.append((abs(stop - cur), stop_label, stop))
+                    events.append((abs(stop - cur), "stop_exit", stop))
                 if target is not None and _between(target, cur, b):
                     events.append((abs(target - cur), "target", target))
                 if st.get("be_at_pts") and not be_applied:
@@ -152,20 +152,20 @@ def _scan_exit(sess: Session, st: dict, bars: pd.DataFrame | None = None) -> dic
                 _dist, kind, lvl = events[0]
                 if kind == "be":
                     stop = entry
-                    stop_label = "breakeven"
+                    stop_reason = "breakeven"
                     be_applied = True
                     cur = lvl
                     continue
                 if kind == "lock":
                     stop = entry + d * st["lock_to_pts"]
-                    stop_label = "lock"
+                    stop_reason = "lock"
                     lock_applied = True
                     cur = lvl
                     continue
                 return {
                     "exit_price": lvl,
                     "exit_ts": bars.index[i],
-                    "exit_reason": kind,
+                    "exit_reason": stop_reason if kind == "stop_exit" else kind,
                     "flipped": False,
                 }
         # R8 flip check at the clock-hour close ending this bar
