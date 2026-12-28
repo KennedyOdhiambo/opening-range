@@ -83,17 +83,16 @@ news filters, or discretionary elements.
   closing 5-min bar of every quarter-hour 13:00–16:00 ET. Sessions failing the
   rule (holidays, early closes, gaps) are excluded and counted in the data audit.
 
-### 4.3 Ingestion and cache
+### 4.3 Ingestion and cache (as built)
 
-- TradingView websocket scraper with newest-first paging (`request_more`),
-  fetching M5 bars in year-sized slices to reach the full history.
-- Symbol mapping lives in `config.yaml`: `NQ: [NQ1!, CME_MINI]`.
+- Source: Databento `NQ.c.0` continuous (`GLBX.MDP3`, `ohlcv-1m`) aggregated to
+  5-min bars; one-off pull, not part of the local pipeline.
 - Cache: validated parquet at `data/cache/NQ_M5.parquet` (git-ignored).
 - Canonical frame contract: DatetimeIndex `timestamp` (UTC-aware, sorted, unique),
   columns `open, high, low, close, volume` (float64). Validation rejects
   duplicates, missing/non-numeric values, and high < low.
-- Ingestion report per fetch: bars retrieved, date range, sessions passed/failed
-  the completeness rule, gap list.
+- Session audit: 3,664 complete sessions total, 3,423 in 2012–2025 vs paper's
+  3,488 (vendor continuous-series gaps/early closes; see README).
 
 ## 5. System architecture
 
@@ -113,31 +112,29 @@ src/opening_range/
   backtest/
     engine.py                intraday session engine (fills, costs, P&L)
   validation/
-    random_baseline.py       mirror-direction coin test
-    walk_forward.py          rolling in-sample → out-of-sample evaluation
+    mirror.py                mirror-direction coin test + per-era p-values
+    walk_forward.py          rolling splits + per-band rule assignment
     significance.py          Sharpe CI, probabilistic/deflated Sharpe
-    sensitivity.py           parameter, cost, and band-edge sweeps
+    sensitivity.py           band-edge sweep, reshuffle, concentration, tolerance
     holdouts.py              era scoring against pre-set pass criteria
-    controls.py              no-split, 3-band, plain breakout, buy-and-hold
   report/
-    metrics_table.py         percentage-first metrics and era/regime tables
+    metrics.py               percentage-first metrics and regime/yearly tables
     equity_curve.py          $ and % equity curves, underwater chart
-  cli.py                     fetch / signals / backtest / validate / compare
-tests/                       one test file per module
-research/                    experiment harnesses, results/, logs/
+tests/                       session/rule/engine/validation tests
+notebooks/replicate.ipynb    end-to-end paper-window replication + validation
 data/cache/                  parquet cache (git-ignored)
-reports/                     generated tables and charts (git-ignored)
+Not built: cli.py, buy-and-hold rival, PBO, ES/VXN/1-min follow-ons, golden fixtures.
 ```
 
 Project tooling: Python 3.12, uv, src layout, `uv_build` backend; runtime
 dependencies numpy, pandas, scipy, matplotlib, pyarrow, pyyaml (websocket-client only in optional `pull` extra for `scripts/pull_tv.py`);
-dev dependencies pytest and ruff; CLI entry point `opening-range`.
+dev dependencies pytest and ruff; no CLI entry point (notebook validation path).
 
 ## 6. Configuration
 
 All numbers live in `config.yaml`, grouped by domain:
 
-- `data`: cache directory, TradingView granularity/symbols, fetch paging limits.
+- `data`: local cache directory (parquet only).
 - `session`: ET open/close times, completeness requirements, bar aggregation.
 - `regimes`: band edges (points and percent), per-regime entry windows,
   stops, targets, breakeven/lock triggers, time-outs.
@@ -282,15 +279,10 @@ window ≈130 / ≈45). Trial-count assumptions are printed with every DSR figur
 
 ## 11. CLI
 
-```
-opening-range fetch NQ --granularity M5 [--start YYYY-MM-DD] [--end YYYY-MM-DD]
-opening-range signals NQ [--start ..] [--end ..] [--scale percent|points] [--out signals.csv]
-opening-range backtest NQ [--scale ..] [--cost fees_only|flat50|price_scaled] [--start ..] [--end ..]
-opening-range validate NQ [--parameter band_shift|cost|..] [--values ..]
-opening-range compare            # controls + rivals era table
-```
-
-Percentages are the default display unit in all command output.
+Not implemented. The validation entry point is `notebooks/replicate.ipynb`
+(run all cells: headline, holdouts, point bands, controls, mirror, significance,
+sensitivity, walk-forward, equity chart). Percentages are the default display
+unit throughout.
 
 ## 12. Testing
 
@@ -377,15 +369,15 @@ amendments restart the affected experiment scoring.
 
 | ID | Item | Default |
 |---|---|---|
-| D1 | NQ data source | TradingView websocket, `CME_MINI:NQ1!`, M5, year-sliced paging |
-| D2 | Instrument | NQ futures (paper); NAS100 CFD only as labelled variant |
+| D1 | NQ data source | Databento `NQ.c.0` continuous, `GLBX.MDP3` ohlcv-1m aggregated to 5-min, 2012-01-03 → 2026-12-28; audited cache `data/cache/NQ_M5.parquet` |
+| D2 | Instrument | NQ futures (paper); no proxy/CFD data |
 | D3 | Session clock | America/New_York, 09:30–17:00 ET; UTC storage |
 | D4 | Scales | Percent scale headline; point bands 2024–25, 2026, live format |
 | D5 | Fill model | Close fills at signal close; touched-price fills; paper intrabar path |
 | D6 | Sizing | 1 contract flat ($20/pt) |
 | D7 | Capital base for % | $50,000 per contract (paper convention) |
 | D8 | Replication tolerance | Exact session/trade counts on audited data; P&L deltas itemised |
-| D9 | CLI surface | fetch / signals / backtest / validate / compare |
+| D9 | CLI surface | Not implemented; notebook `notebooks/replicate.ipynb` is the validation path |
 | D10 | R7 stop reference | Far end of the hourly bar in which the hour-check decision is made (min 10 pts) |
 | D11 | Effective trials for DSR | Reported as a table over trial counts; no single assumed value |
 
