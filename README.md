@@ -4,7 +4,7 @@ Systematic implementation of the Opening Range Regime Model (Albañez 2026):
 classify each session by the width of the 9:30–10:00 ET opening range into nine
 bands, trade the fixed rule for that band. One contract, flat by 16:00/17:00 ET.
 
-Returns are reported in % of $50,000 capital per contract, $ alongside.
+Returns are reported in % of $10,000 starting capital, $ alongside.
 
 ## Pipeline
 
@@ -64,7 +64,7 @@ mirror/DSR/sensitivity/walk-forward; 2024–25 and Jan–Nov 2026 point bands.
   `validation/walk_forward.py` (yearly per-band rule assignment, selection after
   fees only, scored after slippage).
 
-## Findings on audited data (2012–2025, percent scale)
+## Findings on audited data (2012–2025, percent scale; % on $10k starting capital)
 
 | Scenario | Trades | Net $ | Net % | Sharpe | PF | Max DD $ | Paper net $ |
 |---|---:|---:|---:|---:|---:|---:|---:|

@@ -30,7 +30,7 @@ def _pf(net: np.ndarray) -> float:
 
 
 def score_window(
-    daily_pnl: pd.Series, trades: pd.DataFrame, start: str, end: str, capital: float = 50000.0
+    daily_pnl: pd.Series, trades: pd.DataFrame, start: str, end: str, capital: float = 10000.0
 ) -> dict:
     s = pd.Timestamp(start).date()
     e = pd.Timestamp(end).date()
@@ -73,7 +73,7 @@ def verdict(fees_pct: float, slip_pct: float, pf_slip: float) -> str:
     return "WEAK PASS"
 
 
-def era_table(results: dict[str, object], capital: float = 50000.0) -> pd.DataFrame:
+def era_table(results: dict[str, object], capital: float = 10000.0) -> pd.DataFrame:
     """results: {scenario_label: BacktestResult}. One row per era/scenario."""
     rows = []
     for label, res in results.items():

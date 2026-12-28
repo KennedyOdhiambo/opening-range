@@ -16,7 +16,7 @@ def _max_dd_usd(daily_pnl: pd.Series) -> float:
 
 
 def metrics_table(
-    trades: pd.DataFrame, daily_pnl: pd.Series, capital: float = 50000.0
+    trades: pd.DataFrame, daily_pnl: pd.Series, capital: float = 10000.0
 ) -> pd.DataFrame:
     total = float(daily_pnl.sum()) if not daily_pnl.empty else 0.0
     gross = float(trades["gross_usd"].sum()) if not trades.empty else 0.0
@@ -67,7 +67,7 @@ def metrics_table(
     return pd.DataFrame(rows, columns=["metric", "value"])
 
 
-def regime_table(trades: pd.DataFrame, capital: float = 50000.0) -> pd.DataFrame:
+def regime_table(trades: pd.DataFrame, capital: float = 10000.0) -> pd.DataFrame:
     if trades.empty:
         return pd.DataFrame(columns=["assigned_regime", "trades", "win_rate", "net_pct", "net_usd"])
     g = trades.groupby("assigned_regime")["net_usd"]
@@ -85,7 +85,7 @@ def regime_table(trades: pd.DataFrame, capital: float = 50000.0) -> pd.DataFrame
 
 
 def yearly_table(
-    trades: pd.DataFrame, daily_pnl: pd.Series, capital: float = 50000.0
+    trades: pd.DataFrame, daily_pnl: pd.Series, capital: float = 10000.0
 ) -> pd.DataFrame:
     if daily_pnl.empty:
         return pd.DataFrame(columns=["year", "sessions", "net_pct", "net_usd"])

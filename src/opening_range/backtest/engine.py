@@ -48,7 +48,7 @@ class EngineParams:
     slippage_scaled_base: float = 50.0
     slippage_scaled_floor: float = 10.0
     contract_multiplier: float = 20.0  # $ per point
-    capital_per_contract: float = 50000.0
+    capital_per_contract: float = 10000.0
     reference_price: float = 22000.0
 
     @classmethod
@@ -67,7 +67,7 @@ class EngineParams:
             "slippage_scaled_base": float(bt.get("slippage_scaled_base", 50.0)),
             "slippage_scaled_floor": float(bt.get("slippage_scaled_floor", 10.0)),
             "contract_multiplier": float(bt.get("contract_multiplier", 20.0)),
-            "capital_per_contract": float(bt.get("capital_per_contract", 50000.0)),
+            "capital_per_contract": float(bt.get("capital_per_contract", 10000.0)),
             "reference_price": float(cfg.get("scale.reference_price", 22000)),
         }
         if profile is not None:

@@ -35,7 +35,7 @@ def test_config_has_all_regimes():
         assert cfg.get(f"regimes.{name}.rule")
     assert cfg.get("regimes.R1.target_pts") == 250
     assert cfg.get("regimes.R8.target_pts") == 450
-    assert cfg.get("backtest.capital_per_contract") == 50000.0
+    assert cfg.get("backtest.capital_per_contract") == 10000.0
 
 
 def test_mnq_profile_is_0_1x_nq():
@@ -64,7 +64,7 @@ def test_metrics_pct():
     d = dict(zip(m["metric"], m["value"], strict=False))
     assert d["n_trades"] == 1
     assert d["net_usd_total"] == pytest.approx(4985.0)
-    assert d["net_pct_total"] == pytest.approx(4985.0 / 50000 * 100)
+    assert d["net_pct_total"] == pytest.approx(4985.0 / 10000 * 100)
     assert regime_table(res.trades_df)["assigned_regime"].tolist() == ["R1"]
 
 
@@ -108,7 +108,7 @@ def test_holdout_scoring_and_verdicts():
         }
     )
     row = score_window(daily, trades, "2024-01-01", "2024-12-31")
-    assert row["net_pct"] == pytest.approx(2000 / 50000 * 100)
+    assert row["net_pct"] == pytest.approx(2000 / 10000 * 100)
     assert row["trades"] == 20
     assert verdict(-1, -2, 0.5) == "FAIL"
     assert verdict(5, -1, 0.9) == "WEAK PASS"

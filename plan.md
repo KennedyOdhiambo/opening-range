@@ -10,7 +10,7 @@ reporting. The system reproduces the published backtest, scores the frozen rules
 on pre-specified holdout windows, and produces a documented verdict on whether an
 edge survives out-of-sample testing.
 
-Primary reporting unit: **% of allocated capital**, using $50,000 per contract as
+Primary reporting unit: **% of allocated capital**, using $10,000 starting capital as
 the capital base (the paper's convention), with $ per contract (1 NQ = $20/point)
 shown alongside.
 
@@ -142,7 +142,7 @@ All numbers live in `config.yaml`, grouped by domain:
   price 22,000.
 - `backtest`: fees per trade ($15), slippage scenario
   (`fees_only | flat50 | price_scaled`), price-scaled formula parameters,
-  contract multiplier ($20/pt), percent-reporting capital base ($50,000),
+  contract multiplier ($20/pt), percent-reporting capital base ($10,000),
   live account starting capital ($10,000, fixed 1 contract), NQ/MNQ instrument
   profiles (MNQ = $2/pt, 0.1x costs), intrabar path mode.
 - `validation`: walk-forward window lengths, deflated-Sharpe trial count,
@@ -198,7 +198,7 @@ Event-driven, bar-by-bar over the execution resolution in §7.3.
 ## 9. Validation experiments
 
 Each experiment is specified in writing (window, criteria, costs) before it is
-run, and run once. All results reported in % of $50,000 capital unless stated.
+run, and run once. All results reported in % of $10,000 starting capital unless stated.
 
 ### 9.1 Headline replication (percent scale, 2012–2025)
 
@@ -268,7 +268,7 @@ window ≈130 / ≈45). Trial-count assumptions are printed with every DSR figur
 - Metrics table (per run): trades, win %, avg win/loss (% of capital),
   gross/fees/slippage/net (% cumulative and %/yr), profit factor, Sharpe
   (daily, √252), max drawdown (% of capital), % profitable months/years.
-- Equity curves: $ per contract and % of $50,000 capital (dual series),
+- Equity curves: $ per contract and % of $10,000 starting capital (dual series),
   underwater chart in %.
 - Era, regime, year, and month tables (CSV + rendered summary), all under
   `reports/` (git-ignored).
@@ -376,7 +376,7 @@ amendments restart the affected experiment scoring.
 | D4 | Scales | Percent scale headline; point bands 2024–25, 2026, live format |
 | D5 | Fill model | Close fills at signal close; touched-price fills; paper intrabar path |
 | D6 | Sizing | 1 contract flat ($20/pt) |
-| D7 | Capital base for % | $50,000 per contract (paper convention) |
+| D7 | Capital base for % | $10,000 starting capital (live account; paper published $ terms shown for reference only) |
 | D8 | Replication tolerance | Exact session/trade counts on audited data; P&L deltas itemised |
 | D9 | CLI surface | Not implemented; notebook `notebooks/replicate.ipynb` is the validation path |
 | D10 | R7 stop reference | Far end of the hourly bar in which the hour-check decision is made (min 10 pts) |
