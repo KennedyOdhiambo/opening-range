@@ -113,7 +113,7 @@ def _scan_exit(sess: Session, st: dict) -> dict:
         if i == st["start_idx"] and st.get("entry_intrabar"):
             prev_close = entry
         path = _path(prev_close, bar)
-        for a, b in zip(path[:-1], path[1:]):
+        for a, b in zip(path[:-1], path[1:], strict=False):
             cur = a
             guard = 0
             while guard < 6:
@@ -254,7 +254,7 @@ def _simulate_spec(sess: Session, spec: dict, params: EngineParams) -> list[dict
         "break_direction": spec.get("break_direction", d),
     }
     legs = []
-    cur_spec, cur_st, cur_entry_ts, cur_d = spec, st, entry_ts, d
+    cur_spec, cur_st, cur_entry_ts = spec, st, entry_ts
     while True:
         res = _scan_exit(sess, cur_st)
         legs.append((cur_spec, cur_entry_ts, cur_st, res))
@@ -281,7 +281,6 @@ def _simulate_spec(sess: Session, spec: dict, params: EngineParams) -> list[dict
         cur_spec["leg"] = "follow"
         cur_st = follow_st
         cur_entry_ts = res["exit_ts"]
-        cur_d = bd
     return legs
 
 
