@@ -1,0 +1,58 @@
+# Opening Range Regime Model — all tunables live here, never in code.
+# Paper Table 1 values (frozen 2026-12-01 in the paper). Spec: plan.md §3.
+
+data:
+  cache_dir: data/cache
+  tradingview:
+    granularity: M5            # M5 bars feed session construction
+    exchange: CME_MINI         # default venue; per-symbol overrides below
+    max_chunks: 80             # 80 x 5000 M5 bars per fetch sweep (paging depth)
+    symbols:                   # pair -> [tv_symbol, exchange]
+      NQ: [NQ1!, CME_MINI]
+      ES: [ES1!, CME_MINI]
+
+session:
+  timezone: America/New_York
+  open_time: "09:30"           # opening range start (ET)
+  range_end: "10:00"           # opening range end (ET)
+  flat_time: "17:00"           # hard flat by this ET time
+  # complete-session rule (paper §3.1): 5m bars 10:00-13:00 present and the
+  # closing 5m bar of every quarter-hour 13:00-16:00 present
+
+regimes:                       # width bands in points (percent scale at 22000 in comments)
+  R1: {max_width: 100, rule: follow, target_pts: 250, stop_mode: far_side, be_at_pts: 50, out: "17:00"}
+  R2: {min_width: 100, max_width: 150, rule: hour_fade, stop_pts: 50, lock_at_pts: 150, lock_to_pts: 50, out: "16:00"}
+  R3: {min_width: 150, max_width: 175, rule: retest, target_pts: 350, stop_mode: far_side, be_at_pts: 50, out: "17:00"}
+  R4: {min_width: 175, max_width: 200, rule: first_touch, stop_pts: 200, be_at_pts: 50, out: "17:00"}
+  R5: {min_width: 200, max_width: 250, rule: follow_1100, stop_pts: 250, target_pts: 300, lock_at_pts: 150, lock_to_pts: 50, out: "16:00"}
+  R6: {min_width: 250, max_width: 275, rule: stand_aside}
+  R7: {min_width: 275, max_width: 300, rule: hour_check, target_pts: 350, min_stop_pts: 10, be_at_pts: 100, out: "16:00"}
+  R8: {min_width: 300, max_width: 500, rule: fade_then_flip, fade_stop_pts: 350, follow_stop_pts: 150, target_pts: 450, be_at_pts: 200, out_fade: "16:00", out_follow: "17:00"}
+  R9: {min_width: 500, rule: stand_aside}
+
+scale:
+  reference_price: 22000       # percent scale: k = reference_price / 09:30 open
+
+backtest:
+  fees_per_trade: 15.0         # $ per round trip (per leg for R8)
+  slippage: flat50             # fees_only | flat50 | price_scaled
+  slippage_flat: 50.0          # $ per trade
+  slippage_scaled_base: 50.0   # price_scaled: max(10, base * open / reference_price)
+  slippage_scaled_floor: 10.0
+  contract_multiplier: 20.0    # $ per index point (1 NQ)
+  capital_per_contract: 50000.0  # % reporting denominator
+
+validation:
+  mirror_draws: 2000
+  seed: 0
+  walk_forward:
+    in_sample_years: 2.0       # generic WF windows; paper holdouts scored separately
+    out_of_sample_years: 1.0
+    min_trades: 20
+  significance:
+    confidence: 0.95
+    trial_counts: [2, 10, 25, 89, 100, 130, 1000]
+
+report:
+  output_dir: reports
+  figsize: [12, 6]
