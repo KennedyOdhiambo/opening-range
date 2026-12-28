@@ -18,9 +18,9 @@ local parquet (data/cache/NQ_M5.parquet)
 ```
 
 The pipeline is local-only: `load_ohlc` reads `data/cache/NQ_M5.parquet` and
-never touches the network. Data on disk: exact CME `NQ1!` 5-min via TV, 5,366
-bars (29 Nov–28 Dec 2026). Refresh with standalone `scripts/pull_tv.py` (not
-imported by the package).
+never touches the network. Data on disk: exact CME `NQ.c.0` continuous
+front-month futures, 5-min (from Databento 1-min), 1,042,614 bars,
+3 Jan 2012 → 28 Dec 2026 (3,664 complete sessions).
 
 ## Run
 
