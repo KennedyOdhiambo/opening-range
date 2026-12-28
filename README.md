@@ -34,7 +34,7 @@ audited 3,423-session window and are reported, not hidden.
 
 ```bash
 uv sync --extra dev
-uv run pytest            # 28 tests
+uv run pytest            # 29 tests
 uv run ruff check src tests scripts
 uv run jupyter lab       # open notebooks/replicate.ipynb, run all
 ```
@@ -94,31 +94,30 @@ trip. Walk-forward assignment 2014–25 flat50: +$183,191 (2,641 trades,
 +366.4%) vs frozen +$120,472 (2012–25) — close to paper's "+$188,132 vs
 +$157,709 (2014–25)" comparison.
 
-### Realistic live scenario ($10,000 account)
+### Realistic live test position: 1 MNQ, $10,000 account
 
-Notebook headline realistic option: **point bands + price-scaled slippage**
-(`max($10, $50 × open/22,000)`) + $15 fees/leg, fixed 1 NQ, **$10,000 starting
-capital**.
+Notebook headline test position: **1 MNQ (Micro E-mini, $2/point)** with point
+bands + price-scaled slippage `max($1, $5 × open/22,000)` + $1.50 fees/leg
+(`MNQ` config profile = 0.1x NQ costs), **$10,000 starting capital**.
 
-- 2012–25: 2,812 trades, net **+$254,782**, Sharpe 0.97, PF 1.26, win 42%,
-  avg trade +$91, max consecutive losses 16, 57% profitable years, 55%
-  profitable months, longest underwater 3,127 days.
-- Account path: **blown on 2013-09-11**; minimum equity −$15,659; max drawdown
-  $26,029 = 260% of $10k. At least ~$25.7k was needed to survive the historical
-  path before margin (1 NQ margin is itself >$10k).
-- 0.1x scaled illustration (1 MNQ proxy, costs ×0.1): ends $35,478 from $10k,
-  max DD $2,603 (26%), no ruin, CAGR 9.8% — realistic only if sized to micros.
-- Recent windows (point + price-scaled, $10k): 2024–25 +$105,706 (311 trades,
-  Sharpe 1.71); Jan–Nov 2026 +$108,260 (140 trades, Sharpe 2.90).
-- Controls (2012–25, point + price-scaled): ORRM +$254,782; no-split +$60,972;
-  3-band +$81,738; plain breakout +$120,741. Mirror p=0.00 overall
+- 2012–25: 2,812 trades, net **+$25,478 (+254.8%)**, ending **$35,478**, CAGR
+  9.8%, Sharpe 0.97, PF 1.26, win 42%, avg trade +$9.06, max consecutive losses
+  16, 57% profitable years, 55% profitable months, longest underwater 3,127 days.
+- Account path: **no ruin**; minimum equity **$7,434** on 2018-03-22; max drawdown
+  **$2,603 = 26.0% of $10k**.
+- Full-size NQ on the same $10k (warning, comparison only): net +$254,782 but
+  **blown on 2013-09-11**; min equity −$15,659; max DD $26,029 = 260% of $10k.
+- Recent windows (1 MNQ, point + price-scaled): 2024–25 +$10,571 (311 trades,
+  Sharpe 1.71); Jan–Nov 2026 +$10,826 (140 trades, Sharpe 2.90).
+- Controls (2012–25, 1 MNQ + point + price-scaled): ORRM +$25,478; no-split
+  +$6,097; 3-band +$8,174; plain breakout +$12,074. Mirror p=0.00 overall
   (per-era 0.44 / 0.43 / 0.00 / 0.00). Band-edge shifts retain 39% / 87% / 71% /
   59% (−25 / −10 / +10 / +25 pts); slippage tolerance 4.53 pts/round trip.
-- DSR (2012–25 realistic live): 0.989 / 0.968 / 0.914 at 10 / 25 / 89 trials.
+- DSR (2012–25 MNQ test): 0.989 / 0.968 / 0.914 at 10 / 25 / 89 trials.
 
-The notebook compares every scale × cost × window combination on the $10k
-account basis, with yearly/monthly/regime/exit tables, controls, mirror,
-significance, sensitivity, walk-forward and equity curves.
+The notebook compares every scale (percent/points) × profile (NQ/MNQ) × cost ×
+window combination on the $10k account basis, with yearly/monthly/regime/exit
+tables, controls, mirror, significance, sensitivity, walk-forward and equity curves.
 
 Not implemented (labelled, not claimed): CLI, buy-and-hold rival, PBO, ES/VXN
 follow-ons, 1-min fill rerun, golden-session fixtures. Data audit through Dec

@@ -143,7 +143,8 @@ All numbers live in `config.yaml`, grouped by domain:
 - `backtest`: fees per trade ($15), slippage scenario
   (`fees_only | flat50 | price_scaled`), price-scaled formula parameters,
   contract multiplier ($20/pt), percent-reporting capital base ($50,000),
-  live account starting capital ($10,000, fixed 1 contract), intrabar path mode.
+  live account starting capital ($10,000, fixed 1 contract), NQ/MNQ instrument
+  profiles (MNQ = $2/pt, 0.1x costs), intrabar path mode.
 - `validation`: walk-forward window lengths, deflated-Sharpe trial count,
   mirror-draw count and seed, holdout criteria, band-shift values.
 - `report`: output directory, figure size.
