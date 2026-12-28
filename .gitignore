@@ -10,7 +10,7 @@ wheels/
 .venv
 
 # Local data cache (real OHLC parquet files, re-fetchable, never commit)
-data/
+/data/
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
