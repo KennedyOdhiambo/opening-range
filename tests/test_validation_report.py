@@ -9,7 +9,15 @@ from opening_range.backtest.engine import EngineParams, run_backtest
 from opening_range.config import get_config
 from opening_range.data.schema import validate_ohlc
 from opening_range.data.sessions import build_sessions
-from opening_range.report.metrics import metrics_table, regime_table
+from opening_range.report.metrics import (
+    account_stats,
+    comparison_table,
+    exit_reason_table,
+    metrics_table,
+    monthly_returns_table,
+    regime_table,
+    yearly_returns_table,
+)
 from opening_range.validation.holdouts import score_window, verdict
 from opening_range.validation.mirror import mirror_test
 from opening_range.validation.significance import (
@@ -46,6 +54,36 @@ def test_metrics_pct():
     assert d["net_usd_total"] == pytest.approx(4985.0)
     assert d["net_pct_total"] == pytest.approx(4985.0 / 50000 * 100)
     assert regime_table(res.trades_df)["assigned_regime"].tolist() == ["R1"]
+
+
+def test_account_stats_10k_and_ruin():
+    dates = pd.date_range("2024-01-01", periods=5, freq="B")
+    daily = pd.Series([1000.0, -12000.0, 2000.0, -500.0, 300.0], index=dates)
+    trades = pd.DataFrame(
+        {
+            "session_date": [d.date() for d in dates],
+            "direction": ["long", "short", "long", "long", "short"],
+            "net_usd": [1000.0, -12000.0, 2000.0, -500.0, 300.0],
+            "exit_reason": ["target", "stop", "lock", "stop", "time"],
+        }
+    )
+    st = account_stats(trades, daily, starting_capital=10000.0)
+    assert st["net_usd"] == pytest.approx(-9200.0)
+    assert st["ending_equity_usd"] == pytest.approx(800.0)
+    assert st["account_blown"] is True
+    assert st["first_blown_date"] == "2024-01-02"  # 10000 + 1000 - 12000 < 0
+    assert st["max_drawdown_usd"] == pytest.approx(12000.0)
+    assert st["max_drawdown_pct"] == pytest.approx(120.0)
+    assert st["max_consecutive_losses"] == 1
+    assert st["long_net_usd"] == pytest.approx(2500.0)
+    assert st["short_net_usd"] == pytest.approx(-11700.0)
+    comp = comparison_table({"s": (trades, daily)}, capital=10000.0)
+    assert comp.iloc[0]["net_return_pct"] == pytest.approx(-92.0)
+    assert bool(comp.iloc[0]["account_blown"]) is True
+    exits = exit_reason_table(trades, capital=10000.0)
+    assert set(exits["exit_reason"]) == {"target", "stop", "lock", "time"}
+    assert len(yearly_returns_table(trades, daily, capital=10000.0)) == 1
+    assert len(monthly_returns_table(daily, capital=10000.0)) == 1
 
 
 def test_holdout_scoring_and_verdicts():
