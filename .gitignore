@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local data cache (real OHLC parquet files, re-fetchable, never commit)
+data/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Reports and plots (generated artifacts)
+reports/
+
+# Research scratch (never commit)
+tmp/
