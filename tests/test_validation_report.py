@@ -7,7 +7,6 @@ from conftest import make_day, make_frame
 
 from opening_range.backtest.engine import EngineParams, run_backtest
 from opening_range.config import get_config
-from opening_range.data.loader import tv_symbol
 from opening_range.data.schema import validate_ohlc
 from opening_range.data.sessions import build_sessions
 from opening_range.report.metrics import metrics_table, regime_table
@@ -16,10 +15,6 @@ from opening_range.validation.mirror import mirror_test
 from opening_range.validation.significance import deflated_sharpe, sharpe_ratio
 
 FEES = EngineParams(slippage_scenario="fees_only")
-
-
-def test_tv_symbol_mapping():
-    assert tv_symbol("NQ") == ("NQ1!", "CME_MINI")
 
 
 def test_config_has_all_regimes():

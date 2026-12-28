@@ -17,17 +17,16 @@ local parquet (data/cache/NQ_M5.parquet)
   -> metrics / holdouts / controls / mirror gate / significance (notebook)
 ```
 
-Data is downloaded once (authenticated TradingView websocket, token via
-`TV_AUTH_TOKEN` env var) into `data/cache/*.parquet`; all runs after that load
-the local file only (`load_local_ohlc`). Downloaded windows currently held:
-NQ futures 5,352 bars (29 Nov–28 Dec 2026) — TV caps intraday history
-at ~5,000 bars per load.
+The pipeline is local-only: `load_ohlc` reads `data/cache/NQ_M5.parquet` and
+never touches the network. Data on disk: exact CME `NQ1!` 5-min via TV, 5,366
+bars (29 Nov–28 Dec 2026). Refresh with standalone `scripts/pull_tv.py` (not
+imported by the package).
 
 ## Run
 
 ```bash
 uv sync --extra dev
-uv run pytest            # 23 tests
+uv run pytest            # 22 tests
 uv run jupyter lab       # open notebooks/replicate.ipynb, run all
 ```
 
@@ -39,7 +38,7 @@ Notebook execution is the intended test path (no CLI).
 config.yaml                  every parameter (paper Table 1 + costs/validation)
 src/opening_range/
   config.py                  typed config reader
-  data/                      schema, TV websocket scraper, loader/cache, sessions
+  data/                      schema, local parquet loader, sessions
   signals/                   regimes (width bands), rules (R1-R9 + plain breakout)
   backtest/                  intraday session engine
   validation/                mirror coin test, holdouts, significance (DSR/CI)

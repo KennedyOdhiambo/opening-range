@@ -103,8 +103,7 @@ src/opening_range/
   config.py                  typed config reader (from_file / get / section)
   data/
     schema.py                OHLC validation, concat, empty frame
-    loader.py                cache paths, fetch dispatch, symbol mapping
-    tvws.py                  TradingView websocket history paging
+    loader.py                cache paths, local parquet load
     sessions.py              ET session slicing, completeness filter,
                              opening range, 15-min/hourly close series
   signals/
@@ -131,7 +130,7 @@ reports/                     generated tables and charts (git-ignored)
 ```
 
 Project tooling: Python 3.12, uv, src layout, `uv_build` backend; runtime
-dependencies numpy, pandas, scipy, matplotlib, pyarrow, pyyaml, websocket-client;
+dependencies numpy, pandas, scipy, matplotlib, pyarrow, pyyaml (websocket-client only in optional `pull` extra for `scripts/pull_tv.py`);
 dev dependencies pytest and ruff; CLI entry point `opening-range`.
 
 ## 6. Configuration

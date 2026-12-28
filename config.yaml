@@ -2,14 +2,7 @@
 # Paper Table 1 values (frozen 2026-12-01 in the paper). Spec: plan.md §3.
 
 data:
-  cache_dir: data/cache
-  tradingview:
-    granularity: M5            # M5 bars feed session construction
-    exchange: CME_MINI         # default venue; per-symbol overrides below
-    max_chunks: 80             # 80 x 5000 M5 bars per fetch sweep (paging depth)
-    symbols:                   # pair -> [tv_symbol, exchange]
-      NQ: [NQ1!, CME_MINI]
-      ES: [ES1!, CME_MINI]
+  cache_dir: data/cache        # local parquet only: <PAIR>_<GRANULARITY>.parquet
 
 session:
   timezone: America/New_York

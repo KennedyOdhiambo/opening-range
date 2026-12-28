@@ -3,10 +3,10 @@ revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version < '3.14' and sys_platform == 'emscripten'",
@@ -1477,7 +1477,6 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pyyaml" },
     { name = "scipy" },
-    { name = "websocket-client" },
 ]
 
 [package.optional-dependencies]
@@ -1486,6 +1485,9 @@ dev = [
     { name = "nbstripout" },
     { name = "pytest" },
     { name = "ruff" },
+]
+pull = [
+    { name = "websocket-client" },
 ]
 
 [package.metadata]
@@ -1500,9 +1502,9 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4" },
     { name = "scipy", specifier = ">=1.13" },
-    { name = "websocket-client", specifier = ">=1.8" },
+    { name = "websocket-client", marker = "extra == 'pull'", specifier = ">=1.8" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "pull"]
 
 [[package]]
 name = "packaging"
