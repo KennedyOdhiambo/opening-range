@@ -1,0 +1,132 @@
+{
+  "locked_at_utc": "2026-12-29T10:38:29+00:00",
+  "rules": {
+    "session": {
+      "timezone": "America/New_York",
+      "open_time": "09:30",
+      "range_end": "10:00",
+      "flat_time": "17:00"
+    },
+    "regimes": {
+      "R1": {
+        "max_width": 100,
+        "rule": "follow",
+        "target_pts": 250,
+        "stop_mode": "far_side",
+        "be_at_pts": 50,
+        "out": "17:00"
+      },
+      "R2": {
+        "min_width": 100,
+        "max_width": 150,
+        "rule": "hour_fade",
+        "stop_pts": 50,
+        "lock_at_pts": 150,
+        "lock_to_pts": 50,
+        "out": "16:00"
+      },
+      "R3": {
+        "min_width": 150,
+        "max_width": 175,
+        "rule": "retest",
+        "target_pts": 350,
+        "stop_mode": "far_side",
+        "be_at_pts": 50,
+        "out": "17:00"
+      },
+      "R4": {
+        "min_width": 175,
+        "max_width": 200,
+        "rule": "first_touch",
+        "stop_pts": 200,
+        "be_at_pts": 50,
+        "out": "17:00"
+      },
+      "R5": {
+        "min_width": 200,
+        "max_width": 250,
+        "rule": "follow_1100",
+        "stop_pts": 250,
+        "target_pts": 300,
+        "lock_at_pts": 150,
+        "lock_to_pts": 50,
+        "out": "16:00"
+      },
+      "R6": {
+        "min_width": 250,
+        "max_width": 275,
+        "rule": "stand_aside"
+      },
+      "R7": {
+        "min_width": 275,
+        "max_width": 300,
+        "rule": "hour_check",
+        "target_pts": 350,
+        "min_stop_pts": 10,
+        "be_at_pts": 100,
+        "out": "16:00"
+      },
+      "R8": {
+        "min_width": 300,
+        "max_width": 500,
+        "rule": "fade_then_flip",
+        "fade_stop_pts": 350,
+        "follow_stop_pts": 150,
+        "target_pts": 450,
+        "be_at_pts": 200,
+        "flip_lock_at_pts": 200,
+        "flip_lock_to_pts": 100,
+        "out_fade": "16:00",
+        "out_follow": "17:00"
+      },
+      "R9": {
+        "min_width": 500,
+        "rule": "stand_aside"
+      }
+    },
+    "scale": {
+      "reference_price": 22000
+    },
+    "backtest": {
+      "fees_per_trade": 15.0,
+      "slippage": "flat50",
+      "slippage_flat": 50.0,
+      "slippage_scaled_base": 50.0,
+      "slippage_scaled_floor": 10.0,
+      "contract_multiplier": 20.0,
+      "capital_per_contract": 10000.0,
+      "starting_capital": 10000.0,
+      "profiles": {
+        "NQ": {
+          "fees_per_trade": 15.0,
+          "slippage_flat": 50.0,
+          "slippage_scaled_base": 50.0,
+          "slippage_scaled_floor": 10.0,
+          "contract_multiplier": 20.0
+        },
+        "MNQ": {
+          "fees_per_trade": 1.5,
+          "slippage_flat": 5.0,
+          "slippage_scaled_base": 5.0,
+          "slippage_scaled_floor": 1.0,
+          "contract_multiplier": 2.0
+        },
+        "CFD": {
+          "fees_per_trade": 2.36,
+          "slippage_flat": 0.0,
+          "slippage_scaled_base": 3.96,
+          "slippage_scaled_floor": 0.0,
+          "contract_multiplier": 2.0
+        }
+      }
+    },
+    "paper_trade": {
+      "start_date": "2026-12-29",
+      "symbol": "USATECH",
+      "scale": "points",
+      "profile": "CFD",
+      "capital": 10000.0
+    }
+  },
+  "sha256": "cd687e602bd382a1efd4729db35543f9c819eea5a66d90e89b398ea3876c5696"
+}

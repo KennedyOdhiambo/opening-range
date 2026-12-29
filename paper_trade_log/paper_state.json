@@ -1,0 +1,12 @@
+{
+  "start_date": "2026-12-29",
+  "symbol": "USATECH",
+  "scale": "points",
+  "profile": "CFD",
+  "capital": 10000.0,
+  "rules_sha256": "cd687e602bd382a1efd4729db35543f9c819eea5a66d90e89b398ea3876c5696",
+  "last_processed_session": null,
+  "trades_logged": 0,
+  "equity_usd": 10000.0,
+  "updated_at_utc": "2026-12-29T10:38:48+00:00"
+}

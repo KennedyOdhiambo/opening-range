@@ -70,3 +70,10 @@ validation:
 report:
   output_dir: reports
   figsize: [12, 6]
+
+paper_trade:
+  start_date: "2026-12-29"     # forward-only paper-trade record begins after last cached bar
+  symbol: USATECH              # Dukascopy US 100 Tech Index CFD
+  scale: points                # live/paper convention (paper §3.3); percent scale remains historical test
+  profile: CFD                 # $2/pt, bid/ask fills + volume commission (no flat spread charge)
+  capital: 10000.0

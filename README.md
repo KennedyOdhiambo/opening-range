@@ -38,6 +38,7 @@ Open from the project root:
 
 - `notebooks/replicate.ipynb` — backtest, monthly/yearly/regime/exit stats, holdouts, controls, mirror test, significance, sensitivity, walk-forward, equity curve
 - `notebooks/falsification_audit.ipynb` — concentration, outlier, regime-dependence, cost-stress, bootstrap and overfitting checks
+- `notebooks/cfd_analysis.ipynb` — Dukascopy `USATECH.IDX/USD` M5 study under the CFD profile: percent-scale 2012–2025 headline, point-band 2024–2025/2026 design windows, constant-spread vs trade-level bid/ask execution, risk sizing, and locked forward paper log
 
 The standalone audit is also available as:
 
@@ -73,15 +74,27 @@ src/opening_range/
   config.py                     local config reader
   data/                         schema, local parquet loader, sessions and bar resolution
   signals/                      width regimes, trade rules, controls
-  backtest/                     intraday session engine
+  backtest/                     intraday session engine, bid/ask execution, position sizing
   validation/                   holdouts, mirror test, significance, sensitivity, walk-forward
   report/                       account metrics, tables, charts
 tests/                          synthetic rule/engine/session/validation tests
-notebooks/                      replication and falsification notebooks
+notebooks/                      replication, falsification and CFD analysis notebooks
 scripts/falsification_audit.py  standalone audit script
+scripts/forward_paper_log.py    update the locked forward CFD paper-trade log
+paper_trade_log/                frozen CFD rules snapshot and forward paper-trade records
 research/                       paper PDF and strategy summary
 falsification_audit.txt         saved audit output
 ```
+
+## CFD profile and forward paper log
+
+`config.yaml` includes a `CFD` profile for the Dukascopy US 100 Tech Index CFD ($2/point, $10,000 starting capital) and the CFD notebook's cost/execution results. The forward paper log in `paper_trade_log/` uses the frozen live point bands, actual bid/ask fills plus Dukascopy volume commission, and starts 2026-12-29 (empty until new bars arrive). Update it after adding new local bars with:
+
+```bash
+.venv/bin/python scripts/forward_paper_log.py
+```
+
+The script refuses to append if rule-bearing config sections differ from `paper_trade_log/frozen_rules.json`.
 
 ## Limitations
 
