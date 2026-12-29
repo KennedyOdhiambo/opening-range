@@ -48,6 +48,12 @@ backtest:
       slippage_scaled_base: 5.0
       slippage_scaled_floor: 1.0
       contract_multiplier: 2.0
+    CFD:                         # Dukascopy US 100 Tech Index CFD, MNQ-equivalent $2/point
+      fees_per_trade: 2.36      # median regular-session spread 1.18 pts x $2
+      slippage_flat: 0.0        # unused; spread is in fees_per_trade
+      slippage_scaled_base: 3.96  # volume commission at 22,000: 2 x $45/million x $2 x 22,000
+      slippage_scaled_floor: 0.0
+      contract_multiplier: 2.0
 
 validation:
   mirror_draws: 2000
